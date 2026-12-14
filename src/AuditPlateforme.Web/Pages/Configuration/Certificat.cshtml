@@ -1,0 +1,67 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.CertificatModel
+@using AuditPlateforme.Web.Services
+@{ ViewData["Title"] = T["Certificat HTTPS"]; var a = Model.Actuel; var t = Model.Tache; }
+<h1>@T["Certificat HTTPS"]</h1>
+<p class="sous-titre">@T["Optionnel : obtenir et renouveler automatiquement le certificat du site auprès de l'autorité de certification (PKI) du domaine."]</p>
+
+<div class="carte">
+    <h2>@T["Certificat actuel"]</h2>
+    @if (a is null)
+    {
+        <p class="vide">@T.F("Impossible de lire le certificat présenté sur {0}.", Model.Hote + ":" + Model.Port)</p>
+    }
+    else
+    {
+        <table class="compact">
+            <tr><th>@T["Émis pour"]</th><td>@a.Sujet</td></tr>
+            <tr><th>@T["Émis par"]</th><td>@a.Emetteur @if (a.AutoSigne) { <span class="badge">@T["Auto-signé"]</span> }</td></tr>
+            <tr><th>@T["Noms DNS"]</th><td>@string.Join(", ", a.Noms)</td></tr>
+            <tr><th>@T["Expire le"]</th><td>@a.Expiration.ToString("d") @if (a.ARenouveler) { <span class="badge">@T["À renouveler"]</span> } else { <span class="badge ok">@T["Valide"]</span> }</td></tr>
+            <tr><th>@T["Empreinte"]</th><td><span class="code">@a.Empreinte</span></td></tr>
+        </table>
+    }
+    <h3>@T["Renouvellement automatique"]</h3>
+    @if (t is null) { <p class="vide">@T["Pas encore installé sur ce serveur."]</p> }
+    else
+    {
+        <p>@T.F("Dernier passage : {0}", t.Date?.ToString("g") ?? "?")
+           <span class="badge @(t.Resultat == "Echec" ? "" : "ok")">@T[t.Resultat == "Echec" ? "Échec" : t.Resultat == "Renouvele" ? "Renouvelé" : "À jour"]</span></p>
+        @if (!string.IsNullOrEmpty(t.Message)) { <pre class="messages">@t.Message</pre> }
+    }
+    <form method="post" asp-page-handler="Verifier"><button type="submit" class="secondaire">@T["Vérifier à nouveau"]</button></form>
+</div>
+
+<div class="carte">
+    <h2>@T["Autorité de certification"]</h2>
+    <p class="aide">@T["Prérequis sur la PKI : un modèle de certificat « Serveur Web » qui donne le droit Inscrire (Enroll) au compte ordinateur de ce serveur, avec le sujet « Fourni dans la demande » et sans approbation du gestionnaire de certificats."]</p>
+    <form method="post" class="formulaire">
+        <div>
+            <label asp-for="Saisie.Autorite">@T["Autorité (serveur\\nom de l'AC)"]</label>
+            <input asp-for="Saisie.Autorite" type="text" maxlength="320" placeholder="pki01.mondomaine.local\MonDomaine-CA" autocomplete="off" />
+            <div class="aide">@T["Visible avec la commande certutil -dump sur un poste du domaine (ligne « Configuration »)."]</div>
+            <span asp-validation-for="Saisie.Autorite" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Saisie.Modele">@T["Modèle de certificat (nom court)"]</label>
+            <input asp-for="Saisie.Modele" type="text" maxlength="64" placeholder="ServeurWebAudit" autocomplete="off" />
+            <span asp-validation-for="Saisie.Modele" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Saisie.Noms">@T["Noms DNS du site (un par ligne)"]</label>
+            <textarea asp-for="Saisie.Noms" rows="3"></textarea>
+            <span asp-validation-for="Saisie.Noms" class="erreur-champ"></span>
+        </div>
+        <div class="boutons"><button type="submit">@T["Enregistrer et générer le script"]</button></div>
+    </form>
+</div>
+
+@if (Model.Script is not null)
+{
+    <div class="carte">
+        <h2>@T["Script d'installation"]</h2>
+        <p>@T["Le site n'a aucun droit sur les certificats. Un administrateur du serveur colle ce script une fois dans PowerShell administrateur : il demande le certificat, le lie au site IIS et programme une vérification quotidienne (4 h 30, compte SYSTEM) qui le renouvelle 30 jours avant expiration."]</p>
+        <div class="boutons"><button type="button" class="secondaire copier" data-cible="script-cert" data-ok="@T["Copié"]">@T["Copier le script"]</button></div>
+        <pre class="code bloc" id="script-cert">@Model.Script</pre>
+    </div>
+}

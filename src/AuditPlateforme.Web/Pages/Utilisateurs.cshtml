@@ -1,0 +1,164 @@
+@page
+@model UtilisateursModel
+@{
+    ViewData["Title"] = T["Utilisateurs"];
+    var r = Model.Resume;
+}
+<h1>@T["Utilisateurs"]</h1>
+<p class="sous-titre">@T["Tous les comptes utilisateurs du domaine relevés lors du dernier audit, avec ou sans anomalie."]</p>
+
+<form method="get" class="filtres" id="filtres">
+    <input type="hidden" name="f" value="true" />
+    <input type="hidden" name="Tri" value="@Model.Tri" />
+    <input type="hidden" name="Sens" value="@Model.Sens" />
+    <label>@T["Privilèges"]
+        <select name="Type" class="auto-envoi">
+            <option value="">@T["Tous"]</option>
+            <option value="privilegies" selected="@(Model.Type == "privilegies")">@T["Comptes à privilèges"]</option>
+            <option value="standard" selected="@(Model.Type == "standard")">@T["Comptes standard"]</option>
+        </select>
+    </label>
+    @if (Model.ClassementConfigure)
+    {
+        <label>@T["Type de compte"]
+            <select name="Categorie" class="auto-envoi">
+                <option value="">@T["Tous"]</option>
+                @foreach (var t in ClassementComptes.Types.Append("aucun"))
+                { <option value="@t" selected="@(Model.Categorie == t)">@T[ClassementComptes.Libelle(t == "aucun" ? "" : t)]</option> }
+            </select>
+        </label>
+    }
+    <label>@T["État"]
+        <select name="Etat" class="auto-envoi">
+            <option value="">@T["Tous"]</option>
+            <option value="actifs" selected="@(Model.Etat == "actifs")">@T["Actif"]</option>
+            <option value="inactifs" selected="@(Model.Etat == "inactifs")">@T["Inactif"]</option>
+            <option value="obsoletes" selected="@(Model.Etat == "obsoletes")">@T["Obsolète"]</option>
+            <option value="jamais" selected="@(Model.Etat == "jamais")">@T["Jamais utilisé"]</option>
+            <option value="dormants" selected="@(Model.Etat == "dormants")">@T["Dormants (inactifs, obsolètes, jamais utilisés)"]</option>
+            <option value="desactives" selected="@(Model.Etat == "desactives")">@T["Désactivé"]</option>
+        </select>
+    </label>
+    <label>@T["Mot de passe"]
+        <select name="MotDePasse" class="auto-envoi">
+            <option value="">@T["Tous"]</option>
+            <option value="sansexpiration" selected="@(Model.MotDePasse == "sansexpiration")">@T["Mot de passe sans expiration"]</option>
+            <option value="ancien" selected="@(Model.MotDePasse == "ancien")">@T["Mot de passe de plus d'un an"]</option>
+            <option value="spn" selected="@(Model.MotDePasse == "spn")">@T["SPN déclaré"]</option>
+        </select>
+    </label>
+    <label>@T["Criticité"]
+        <select name="Criticite" class="auto-envoi">
+            <option value="">@T["Toutes"]</option>
+            @foreach (var c in new[] { Criticites.Critique, Criticites.Eleve, Criticites.Moyen, Criticites.ANettoyer, Criticites.Faible, Criticites.Info })
+            { <option value="@c" selected="@(Model.Criticite == c)">@T[c]</option> }
+            <option value="sans" selected="@(Model.Criticite == "sans")">@T["Sans anomalie"]</option>
+        </select>
+    </label>
+    <label>@T["Recherche"]
+        <input type="text" name="Recherche" value="@Model.Recherche" maxlength="100" placeholder="@T["identifiant, nom, UPN, OU, description"]" />
+    </label>
+    <div class="boutons">
+        <button type="submit" class="secondaire">@T["Filtrer"]</button>
+        @if (Model.Total > 0)
+        {
+            <a class="bouton secondaire" href="@Model.Lien(handler: "Csv")">@T["Exporter (CSV)"]</a>
+            <a class="bouton secondaire" href="@Model.Lien(handler: "Html")" title="@T["Page autonome à transmettre, qui contient aussi le CSV"]">@T["Exporter (HTML)"]</a>
+        }
+    </div>
+    <div class="ligne-filtre"><label class="case-filtre"><input type="checkbox" name="Masquer" value="true" class="auto-envoi" checked="@Model.Masquer" /> @T["Masquer les désactivés"]</label></div>
+    @if (Model.Domaines.Count > 0)
+    {
+        <fieldset class="choix-cibles">
+            <legend>@T["Domaines"]</legend>
+            @foreach (var d in Model.Domaines)
+            {
+                <label class="puce"><input type="checkbox" class="auto-envoi" name="c" value="@d" checked="@Model.Selection.Contains(d)" /><span>@d</span></label>
+            }
+        </fieldset>
+    }
+</form>
+
+<div class="carte">
+@if (Model.Domaines.Count == 0)
+{
+    <p>@T["Aucun compte pour l'instant : la liste est relevée à chaque audit des domaines (comptes cochés). Lancez un audit depuis la page Audits ou attendez l'audit planifié."]</p>
+}
+else if (Model.Selection.Count == 0)
+{
+    <p>@T["Cochez au moins un domaine."]</p>
+}
+else
+{
+    var plusieurs = Model.Selection.Count > 1;
+    string Th(string col, string libelle) => $"{libelle}{Model.Fleche(col)}";
+    <p>
+        @T.F("{0} comptes dont {1} activés", r.Total, r.Actifs) ·
+        @T.F("{0} comptes actifs à privilèges", r.Privilegies) ·
+        @T.F("{0} comptes actifs dormants", r.Dormants) ·
+        @T.F("{0} mots de passe sans expiration", r.SansExpiration)
+        @if (Model.CollecteLe is { } d) { <span class="aide">· @T.F("audit du {0}", d.ToLocalTime().ToString("g"))</span> }
+    </p>
+    <p class="aide">@T.F("{0} résultat(s) avec ces filtres", Model.Total)@if (Model.ParPage == 0 && Model.Total > UtilisateursModel.Plafond) { <span> · @T.F("affichage limité à {0} par page", UtilisateursModel.Plafond)</span> }
+        @if (!Model.ClassementConfigure && User.HasClaim(RolesPlateforme.Claim, RolesPlateforme.Administrateur)) { <span>· @T["Type de compte (administrateur, service, utilisateur) : renseignez les OU dans"] <a asp-page="/Configuration/ComptesUtilisateurs">@T["Criticités"]</a></span> }
+    </p>
+    <table class="compact triable empile">
+        <thead><tr>
+            <th><a href="@Model.LienTri("identifiant")">@Th("identifiant", T["Identifiant"])</a></th>
+            @if (plusieurs) { <th><a href="@Model.LienTri("domaine")">@Th("domaine", T["Domaine"])</a></th> }
+            <th><a href="@Model.LienTri("nom")">@Th("nom", T["Nom affiché"])</a></th>
+            @if (Model.ClassementConfigure) { <th><a href="@Model.LienTri("type")">@Th("type", T["Type de compte"])</a></th> }
+            <th><a href="@Model.LienTri("etat")">@Th("etat", T["État"])</a></th>
+            <th><a href="@Model.LienTri("connexion")">@Th("connexion", T["Dernière connexion"])</a></th>
+            <th><a href="@Model.LienTri("motdepasse")">@Th("motdepasse", T["Mot de passe changé le"])</a></th>
+            <th><a href="@Model.LienTri("privilegie")">@Th("privilegie", T["Privilégié"])</a></th>
+            <th><a href="@Model.LienTri("criticite")">@Th("criticite", T["Criticité"])</a></th>
+            <th><a href="@Model.LienTri("score")">@Th("score", T["Score"])</a></th>
+            <th></th>
+        </tr></thead>
+        <tbody>
+        @foreach (var x in Model.Lignes)
+        {
+            <tr>
+                <td class="titre-ligne"><code>@x.Identifiant</code>@if (x.Spn) { <span class="badge crit-MOYEN" title="@T["SPN déclaré"]">SPN</span> }</td>
+                @if (plusieurs) { <td data-label="@T["Domaine"]">@x.Cible</td> }
+                <td data-label="@T["Nom affiché"]">@(x.NomAffiche ?? "–")</td>
+                @if (Model.ClassementConfigure) { <td data-label="@T["Type de compte"]"><span class="badge type-@(x.Type == "" ? "aucun" : x.Type)">@T[ClassementComptes.Libelle(x.Type)]</span></td> }
+                <td data-label="@T["État"]">@T[x.Actif ? ExportUtilisateurs.Usage(x.Usage) : "Désactivé"]</td>
+                <td data-label="@T["Dernière connexion"]">@(x.DerniereConnexion?.ToLocalTime().ToString("d") ?? T["Jamais"])</td>
+                <td data-label="@T["Mot de passe changé le"]">@(x.MdpChange?.ToLocalTime().ToString("d") ?? "–")@if (x.MdpNExpireJamais) { <span class="badge crit-ELEVE">@T["n'expire jamais"]</span> }</td>
+                <td data-label="@T["Privilégié"]">@if (x.Privilegie) { <span class="badge crit-ELEVE">@T["Oui"]</span> } else { <span class="aide">–</span> }</td>
+                <td data-label="@T["Criticité"]"><span class="badge crit-@x.Criticite">@T[x.Criticite]</span></td>
+                <td data-label="@T["Score"]">@x.Score</td>
+                <td>
+                    <details class="fiche">
+                        <summary>@T["Détails"]</summary>
+                        <dl class="details">
+                            <dt>UPN</dt><dd>@(x.Upn ?? "–")</dd>
+                            <dt>@T["Créé le"]</dt><dd>@(x.Cree?.ToLocalTime().ToString("d") ?? "–")</dd>
+                            <dt>@T["Emplacement"]</dt><dd><code>@x.Emplacement</code></dd>
+                            @if (!string.IsNullOrEmpty(x.Description)) { <dt>@T["Description"]</dt><dd>@x.Description</dd> }
+                            @if (!string.IsNullOrEmpty(x.Raisons)) { <dt>@T["Raisons"]</dt><dd>@T.Libre(x.Raisons)</dd> }
+                        </dl>
+                    </details>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    @if (Model.Pages > 1)
+    {
+        <p class="pagination">
+            @if (Model.PageNo > 1) { <a href="@Model.Lien(Model.PageNo - 1)">‹ @T["Précédente"]</a> }
+            <span>@T.F("Page {0} sur {1}", Model.PageNo, Model.Pages)</span>
+            @if (Model.PageNo < Model.Pages) { <a href="@Model.Lien(Model.PageNo + 1)">@T["Suivante"] ›</a> }
+        </p>
+    }
+    <p class="par-page"><label>@T["Résultats par page"]
+        <select name="n" form="filtres" class="auto-envoi">
+            @foreach (var n in UtilisateursModel.TaillesPage)
+            { <option value="@n" selected="@(Model.ParPage == n)">@(n == 0 ? T["Tous"] : n.ToString())</option> }
+        </select>
+    </label></p>
+}
+</div>

@@ -1,0 +1,122 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.ServeursModel
+@{ ViewData["Title"] = T["Serveurs de fichiers"]; }
+<h1>@T["Serveurs de fichiers"] <span class="badge beta" title="@T["Fonction en cours de test, pas encore disponible en production."]">Beta</span></h1>
+<p class="sous-titre">@T["Les permissions NTFS explicites de chaque chemin sont auditées tous les jours, de préférence par l'agent local installé sur le serveur."]</p>
+
+@if (Model.ScriptAgent is not null && Model.ServeurAgent is { } sa)
+{
+    <div class="carte">
+        <h2>@T.F("Script d'installation de l'agent pour {0}", sa.Nom)</h2>
+        <div class="alerte attention">@T.F("Ce script contient un code d'inscription à usage unique, valable jusqu'au {0}. Traitez-le comme un mot de passe : ne l'envoyez pas par mail, ne l'enregistrez pas, collez-le directement sur le serveur puis fermez la fenêtre.", sa.InscriptionExpire?.ToLocalTime().ToString("g") ?? "")</div>
+        <ol>
+            <li>@T.F("Ouvrez une session sur {0}, puis PowerShell en administrateur.", sa.Nom)</li>
+            <li>@T["Collez le script : il vérifie le lien avec la plateforme, s'inscrit, crée le compte local svc-auditntfs (non administrateur, mot de passe aléatoire jamais affiché) avec le seul droit de lecture de sauvegarde, puis la tâche planifiée quotidienne."]</li>
+            <li>@T["Le premier scan démarre aussitôt ; les résultats arrivent dans Anomalies et Audits à la fin du scan."]</li>
+        </ol>
+        <p class="aide">@T.F("Prérequis réseau : le serveur doit joindre {0} en HTTPS (TCP 443) et résoudre ce nom DNS.", Model.AdresseSite)</p>
+        <div class="boutons"><button type="button" class="secondaire copier" data-cible="script-agent" data-ok="@T["Copié"]">@T["Copier le script"]</button></div>
+        <pre class="code bloc" id="script-agent">@Model.ScriptAgent</pre>
+    </div>
+}
+
+<div class="carte">
+    @if (Model.Serveurs.Count == 0) { <p class="vide">@T["Aucun serveur configuré."]</p> }
+    else
+    {
+        <table>
+            <thead><tr><th>@T["Serveur"]</th><th>@T["Chemins audités"]</th><th>@T["Domaine conforme"]</th><th>@T["Compte utilisé"]</th><th>@T["Accès"]</th><th>@T["Agent local"]</th><th>@T["État"]</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var s in Model.Serveurs)
+            {
+                <tr>
+                    <td><strong>@s.Nom</strong></td>
+                    <td>@foreach (var c in s.Chemins) { <div><code>@c</code></div> }</td>
+                    <td>@s.DomaineConforme</td>
+                    <td>@(s.CompteServiceId is { } cid && Model.Comptes.TryGetValue(cid, out var lib) ? lib : T["À définir"])</td>
+                    <td>
+                        @if (s.DernierTestLe is null) { <span class="badge non">@T["Non testé"]</span> }
+                        else if (s.DernierTestReussi) { <span class="badge ok" title="@T.Libre(s.DernierTestMessage ?? "")">@T["Vérifié"]</span> }
+                        else { <span class="badge echec" title="@T.Libre(s.DernierTestMessage ?? "")">@T["Échec"]</span> }
+                        @if (s.DernierTestLe is { } dt) { <div class="aide">@dt.ToLocalTime().ToString("dd/MM HH:mm")</div> }
+                    </td>
+                    <td>
+                        @if (s.AgentActif)
+                        {
+                            <span class="badge ok">@T["Installé"]</span>
+                            <div class="aide">@(s.AgentDerniereRemontee is { } ar ? T.F("Dernier envoi : {0}", ar.ToLocalTime().ToString("dd/MM HH:mm")) : T["Aucun envoi pour l'instant"])</div>
+                        }
+                        else if (s.InscriptionExpire is { } ie && ie > DateTime.UtcNow) { <span class="badge non">@T["En attente"]</span> <div class="aide">@T.F("Code valable jusqu'à {0}", ie.ToLocalTime().ToString("HH:mm"))</div> }
+                        else { <span class="badge non">@T["Non installé"]</span> }
+                    </td>
+                    <td>@if (s.Actif) { <span class="badge ok">@T["Actif"]</span> } else { <span class="badge non">@T["Inactif"]</span> }</td>
+                    <td class="actions">
+                        <form method="post" asp-page-handler="Agent" asp-route-id="@s.Id"><button type="submit" class="petit">@T[s.AgentActif ? "Réinstaller l'agent" : "Installer l'agent"]</button></form>
+                        @if (s.AgentActif)
+                        {
+                            <form method="post" asp-page-handler="Revoquer" asp-route-id="@s.Id" data-confirmer="@T.F("Révoquer l'agent de « {0} » ? Ses envois seront refusés.", s.Nom)"><button type="submit" class="secondaire petit">@T["Révoquer l'agent"]</button></form>
+                        }
+                        @if (s.CompteServiceId is not null) { <form method="post" asp-page-handler="Tester" asp-route-id="@s.Id"><button type="submit" class="secondaire petit">@T["Tester l'accès"]</button></form> }
+                        <a class="bouton secondaire petit" asp-route-id="@s.Id">@T["Modifier"]</a>
+                        <form method="post" asp-page-handler="Supprimer" asp-route-id="@s.Id" data-confirmer="@T.F("Supprimer le serveur « {0} » ? L'historique des audits sera conservé.", s.Nom)">
+                            <button type="submit" class="danger">@T["Supprimer"]</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>
+
+<div class="carte">
+    <h2>@T[Model.Edition ? "Modifier le serveur" : "Ajouter un serveur"]</h2>
+    <form method="post" asp-page-handler="Enregistrer" class="formulaire">
+        <input type="hidden" asp-for="Form.Id" />
+        <div>
+            <label asp-for="Form.Nom">@T["Nom du serveur"]</label>
+            <input asp-for="Form.Nom" type="text" maxlength="253" placeholder="srv-fichiers1" />
+            <div class="aide">@T["Nom affiché sur les courbes."]</div>
+            <span asp-validation-for="Form.Nom" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.Chemins">@T["Chemins à auditer (un par ligne)"]</label>
+            <textarea asp-for="Form.Chemins" placeholder="\\srv-fichiers1\Partages&#10;\\srv-fichiers1\Direction"></textarea>
+            <span asp-validation-for="Form.Chemins" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.DomaineConforme">@T["Domaine conforme"]</label>
+            <input asp-for="Form.DomaineConforme" type="text" maxlength="253" placeholder="contoso.local" />
+            <div class="aide">@T["Une permission accordée à un compte d'un autre domaine est signalée comme anomalie."]</div>
+            <span asp-validation-for="Form.DomaineConforme" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.DomainesToleres">@T["Autres domaines tolérés (facultatif, un par ligne)"]</label>
+            <textarea asp-for="Form.DomainesToleres"></textarea>
+            <span asp-validation-for="Form.DomainesToleres" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.CompteId">@T["Accès réseau (facultatif)"]</label>
+            <select asp-for="Form.CompteId">
+                <option value="">@T["Aucun : agent local (recommandé)"]</option>
+                @foreach (var c in Model.Comptes) { <option value="@c.Key">@c.Value</option> }
+            </select>
+            <div class="aide">@T["Sans compte, le serveur est analysé par l'agent local (bouton « Installer l'agent »). Avec un compte, la plateforme lit les permissions à distance."]</div>
+            <span asp-validation-for="Form.CompteId" class="erreur-champ"></span>
+        </div>
+        <div><label class="case"><input asp-for="Form.Actif" type="checkbox" /> @T["Serveur actif"]</label></div>
+        <div class="boutons">
+            <button type="submit">@T["Enregistrer"]</button>
+            @if (Model.Edition) { <a class="bouton secondaire" asp-page="/Configuration/Serveurs">@T["Annuler"]</a> }
+        </div>
+    </form>
+</div>
+
+<div class="carte">
+    <h2>@T["Retirer l'agent d'un serveur"]</h2>
+    <p>@T["Révoquez l'agent ci-dessus (ses envois sont alors refusés), puis sur le serveur, dans PowerShell en administrateur :"] <button type="button" class="secondaire copier petit" data-cible="retrait-agent" data-ok="@T["Copié"]">@T["Copier"]</button></p>
+    <pre class="code bloc" id="retrait-agent">Unregister-ScheduledTask -TaskName 'AuditPlateforme - Scan NTFS' -Confirm:$false
+([ADSI]"WinNT://$env:COMPUTERNAME,computer").Delete('User', 'svc-auditntfs')
+Remove-Item "$env:ProgramData\AuditPlateforme\Agent" -Recurse -Force</pre>
+    <p class="aide">@T["Pour changer de plateforme, générez un nouveau script depuis la nouvelle plateforme et collez-le sur le serveur : il remplace la configuration et la clé."]</p>
+</div>

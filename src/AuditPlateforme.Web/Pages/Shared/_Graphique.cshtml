@@ -1,0 +1,72 @@
+@model AuditPlateforme.Web.Services.Courbes.Graphique
+@using AuditPlateforme.Web.Services
+@using System.Globalization
+@{
+    var pas = (string)ViewData["Pas"]!;
+    var c = CultureInfo.CurrentCulture;
+    // Courbe pleine largeur : repere plus large, memes tailles de texte a l'ecran.
+    var large = ViewData["Large"] is true;
+    const double L = 44, R = 112, Haut = 12, B = 26;
+    double W = large ? 1100 : 640, H = large ? 260 : 200;
+    var largeur = W - L - R; var hauteur = H - Haut - B;
+    var n = Model.Dates.Count;
+    var plafond = Courbes.Plafond(Model.Max);
+    double X(int i) => n <= 1 ? L + largeur / 2 : L + largeur * i / (n - 1);
+    double Y(int v) => Haut + hauteur - hauteur * v / plafond;
+    string Chemin(IReadOnlyList<int?> vals)
+    {
+        var sb = new System.Text.StringBuilder(); var debut = true;
+        for (var i = 0; i < vals.Count; i++)
+        {
+            if (vals[i] is not { } v) { debut = true; continue; }
+            sb.Append(debut ? "M" : "L").Append(Courbes.F(X(i))).Append(',').Append(Courbes.F(Y(v))).Append(' ');
+            debut = false;
+        }
+        return sb.ToString();
+    }
+    var etiquettes = Model.Series.Select(s => (Serie: s, Dernier: s.Valeurs.Select((v, i) => (v, i)).LastOrDefault(p => p.v.HasValue)))
+        .Where(e => e.Dernier.v.HasValue).OrderBy(e => Y(e.Dernier.v!.Value)).ToList();
+    // Etiquettes de fin de courbe : ecartees d'au moins 14 px pour ne pas se chevaucher.
+    var positions = new List<double>();
+    foreach (var e in etiquettes) { var y = Y(e.Dernier.v!.Value) + 4; if (positions.Count > 0 && y - positions[^1] < 14) y = positions[^1] + 14; positions.Add(y); }
+}
+<div class="graphe" data-dates="@string.Join("|", Model.Dates.Select(d => Courbes.Libelle(d, pas, c)))">
+    @if (Model.Series.Count > 1)
+    {
+        <div class="legende">@foreach (var s in Model.Series) { <span><i class="pastille @s.Classe"></i>@T[s.Categorie]</span> }</div>
+    }
+    <svg viewBox="0 0 @W @H" role="img" aria-label="@T["Évolution des anomalies"] : @Model.Cible">
+        @for (var k = 0; k <= 4; k++)
+        {
+            var v = plafond * k / 4; var y = Courbes.F(Y(v));
+            <line class="grille-ligne" x1="@L" x2="@(W - R)" y1="@y" y2="@y" />
+            @Texte("axe", L - 6, Y(v) + 4, "end", v.ToString())
+        }
+        @if (n > 0)
+        {
+            foreach (var i in new[] { 0, n / 2, n - 1 }.Distinct())
+            {
+                @Texte("axe", X(i), H - 8, i == 0 && n > 1 ? "start" : i == n - 1 && n > 1 ? "end" : "middle", Courbes.Libelle(Model.Dates[i], pas, c))
+            }
+        }
+        @foreach (var s in Model.Series)
+        {
+            <path class="trace @s.Classe" d="@Chemin(s.Valeurs)" data-nom="@T[s.Categorie]" data-valeurs="@string.Join("|", s.Valeurs.Select(v => v?.ToString() ?? ""))" />
+        }
+        @for (var j = 0; j < etiquettes.Count; j++)
+        {
+            var e = etiquettes[j];
+            <circle class="point @e.Serie.Classe" cx="@Courbes.F(X(e.Dernier.i))" cy="@Courbes.F(Y(e.Dernier.v!.Value))" r="4" />
+            @Texte("etiquette", W - R + 10, positions[j], "start", $"{e.Dernier.v} {T[e.Serie.Categorie]}")
+        }
+        <line class="reticule" x1="0" x2="0" y1="@Haut" y2="@(H - B)" />
+        <rect class="zone" x="@L" y="@Haut" width="@largeur" height="@hauteur" data-l="@L" data-w="@largeur" data-n="@n" />
+    </svg>
+    <div class="infobulle" hidden></div>
+</div>
+@functions {
+    // Razor reserve la balise <text> : les textes SVG sont produits ici, contenu encode.
+    private static Microsoft.AspNetCore.Html.IHtmlContent Texte(string classe, double x, double y, string ancre, string contenu)
+        => new Microsoft.AspNetCore.Html.HtmlString(
+            $"<text class=\"{classe}\" x=\"{Courbes.F(x)}\" y=\"{Courbes.F(y)}\" text-anchor=\"{ancre}\">{System.Text.Encodings.Web.HtmlEncoder.Default.Encode(contenu)}</text>");
+}

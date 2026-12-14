@@ -1,0 +1,137 @@
+[
+ {
+  "Id": "BouncyCastle.Cryptography",
+  "Version": "2.7.0",
+  "Entree": "lib/net6.0/BouncyCastle.Cryptography.dll",
+  "Destination": "BouncyCastle.Cryptography.dll",
+  "Sha256Nupkg": "F091FFCCAB4D03993E660BACE277659A79DEE0972F54D7F1F4BD46D680966241",
+  "Sha256Dll": "EF92FC661E8D7BA8EC4D39A7CDFCDBA41F14CB327F0D24FE79D0B5BB428899B5",
+  "Identique": true
+ },
+ {
+  "Id": "LiteDB",
+  "Version": "5.0.21",
+  "Entree": "lib/netstandard2.0/LiteDB.dll",
+  "Destination": "LiteDB.dll",
+  "Sha256Nupkg": "938A4F5F9D6A28383DE8CCFCBDB8897E78432399215232CF38DBF147E03EC167",
+  "Sha256Dll": "AE31AC6A93549217B9E8B81497D1EE831658ADE6DF9E1EE20F2838F22DE5E218",
+  "Identique": true
+ },
+ {
+  "Id": "MailKit",
+  "Version": "4.18.2",
+  "Entree": "lib/net10.0/MailKit.dll",
+  "Destination": "MailKit.dll",
+  "Sha256Nupkg": "CBF71985160F24AE80A2B020A96870782A1606BDA6CF1130FE55D735B29D2355",
+  "Sha256Dll": "249D82B09C8CF52E28399F12BA57C4A81ECE0D4DA6F3A19B08F620E0CFA854A4",
+  "Identique": true
+ },
+ {
+  "Id": "Microsoft.AspNetCore.Authentication.OpenIdConnect",
+  "Version": "10.0.15",
+  "Entree": "lib/net10.0/Microsoft.AspNetCore.Authentication.OpenIdConnect.dll",
+  "Destination": "Microsoft.AspNetCore.Authentication.OpenIdConnect.dll",
+  "Sha256Nupkg": "FB94AA195C0797D7F39DBB4BE1AC70D7B62C92411B12E79246D8332DEA670F5E",
+  "Sha256Dll": "4BD250283CF2CD573FE408357244BFFABF81F5C6ABEA992E324B5DDC6554AFFF",
+  "Identique": true
+ },
+ {
+  "Id": "Microsoft.Bcl.Cryptography",
+  "Version": "10.0.2",
+  "Entree": "lib/net10.0/Microsoft.Bcl.Cryptography.dll",
+  "Destination": "Microsoft.Bcl.Cryptography.dll",
+  "Sha256Nupkg": "F8E62D716B1DD6A65C11769D61E038B7AFA9C800E0D403D00B1A4A52D3F4D363",
+  "Sha256Dll": "91C6BAB93638C268569A38BC87770A5E3EF9932676F5B7A6D47AEF4208062925",
+  "Identique": true
+ },
+ {
+  "Id": "Microsoft.IdentityModel.Abstractions",
+  "Version": "8.19.2",
+  "Entree": "lib/net10.0/Microsoft.IdentityModel.Abstractions.dll",
+  "Destination": "Microsoft.IdentityModel.Abstractions.dll",
+  "Sha256Nupkg": "BCD18AEAEE95F92D0C21A61383EB129111785D48CCD4AF9C2AE4756BD69108BB",
+  "Sha256Dll": "84A6C307FE84453C9FC3A1AF45BF2302B5D2ABA4D5B9BFB7D581D6A28787461F",
+  "Identique": true
+ },
+ {
+  "Id": "Microsoft.IdentityModel.JsonWebTokens",
+  "Version": "8.19.2",
+  "Entree": "lib/net10.0/Microsoft.IdentityModel.JsonWebTokens.dll",
+  "Destination": "Microsoft.IdentityModel.JsonWebTokens.dll",
+  "Sha256Nupkg": "8FD6A2D0DAE0CAD0EC7D08888A3A7521BE234465FD960444401A04E975BD48E7",
+  "Sha256Dll": "4F61FD3D3F5003951A09CDD27FFDC3C4841A158D27A6D7247BE3E5939E7DAB32",
+  "Identique": true
+ },
+ {
+  "Id": "Microsoft.IdentityModel.Logging",
+  "Version": "8.19.2",
+  "Entree": "lib/net10.0/Microsoft.IdentityModel.Logging.dll",
+  "Destination": "Microsoft.IdentityModel.Logging.dll",
+  "Sha256Nupkg": "8DAF0F01850DC257C8AE42FA10EB99ED28197D127020E4461BF1130C3D41B511",
+  "Sha256Dll": "2BC4582AE62236F066901A7DCB2A88D04A181AD1978F2DB2F4314DF6AE1A50C6",
+  "Identique": true
+ },
+ {
+  "Id": "Microsoft.IdentityModel.Protocols",
+  "Version": "8.19.2",
+  "Entree": "lib/net10.0/Microsoft.IdentityModel.Protocols.dll",
+  "Destination": "Microsoft.IdentityModel.Protocols.dll",
+  "Sha256Nupkg": "B2800311442C3A9D47CADB75A8BA3E8CE39EABBBB2EC8EED50E5A88177905C56",
+  "Sha256Dll": "40ADA0B98384788970117CADF63863EDD99BD5BD6FB8076F6DA68D65F6DBDA4F",
+  "Identique": true
+ },
+ {
+  "Id": "Microsoft.IdentityModel.Protocols.OpenIdConnect",
+  "Version": "8.19.2",
+  "Entree": "lib/net10.0/Microsoft.IdentityModel.Protocols.OpenIdConnect.dll",
+  "Destination": "Microsoft.IdentityModel.Protocols.OpenIdConnect.dll",
+  "Sha256Nupkg": "B92ACDE71946F925E5C60E0D002154D854A50B7577858A2376153C95473AF3BA",
+  "Sha256Dll": "7921AEF6FA1DA2E563A237DDA129B12407AC6C56448BB0EB7EEBC59BB6C6BABB",
+  "Identique": true
+ },
+ {
+  "Id": "Microsoft.IdentityModel.Tokens",
+  "Version": "8.19.2",
+  "Entree": "lib/net10.0/Microsoft.IdentityModel.Tokens.dll",
+  "Destination": "Microsoft.IdentityModel.Tokens.dll",
+  "Sha256Nupkg": "3CE8B74B370ADFE881DF5D38C17621DE8A150F519B96DC1351FF8A323FFF5185",
+  "Sha256Dll": "106DB045348A9B767F3002D4EC3BB582C9141F6D8E9966E1E0AD58A71BA42B8B",
+  "Identique": true
+ },
+ {
+  "Id": "MimeKit",
+  "Version": "4.18.2",
+  "Entree": "lib/net10.0/MimeKit.dll",
+  "Destination": "MimeKit.dll",
+  "Sha256Nupkg": "006060BE3EA016787C51D04003959724C201F538FA02473487A23D946A3920CF",
+  "Sha256Dll": "E8F79333AEC97FAD9A2B2FC4D778EDDA0925D5BAE50A8D8044FC5DC81C4E4566",
+  "Identique": true
+ },
+ {
+  "Id": "System.DirectoryServices.Protocols",
+  "Version": "10.0.15",
+  "Entree": "lib/net10.0/System.DirectoryServices.Protocols.dll",
+  "Destination": "System.DirectoryServices.Protocols.dll",
+  "Sha256Nupkg": "C0B41B0C765B0D87271CFB09501890F2D5A8D5B331452D1D5F8FA6F1A551021C",
+  "Sha256Dll": "BB766CD40A8796CC6F3D5C32160EDD5E95FD521F4919196F93DDE5B1505573A8",
+  "Identique": true
+ },
+ {
+  "Id": "System.DirectoryServices.Protocols",
+  "Version": "10.0.15",
+  "Entree": "runtimes/win/lib/net10.0/System.DirectoryServices.Protocols.dll",
+  "Destination": "runtimes/win/lib/net10.0/System.DirectoryServices.Protocols.dll",
+  "Sha256Nupkg": "C0B41B0C765B0D87271CFB09501890F2D5A8D5B331452D1D5F8FA6F1A551021C",
+  "Sha256Dll": "9EF1627464499D68FB63E62D362B1ADEC2A46E756912E51C9BEA8E58A0A9CBC4",
+  "Identique": true
+ },
+ {
+  "Id": "System.IdentityModel.Tokens.Jwt",
+  "Version": "8.19.2",
+  "Entree": "lib/net10.0/System.IdentityModel.Tokens.Jwt.dll",
+  "Destination": "System.IdentityModel.Tokens.Jwt.dll",
+  "Sha256Nupkg": "904A9F1225A4A2D7C3503A619F432C32A84E73CDAA40B5E56E8E57620E7CFE2A",
+  "Sha256Dll": "3D55B14EABADAF18AEFEA2C4EB085428E0485063AE3EA91CAC072E3B5F951A83",
+  "Identique": true
+ }
+]

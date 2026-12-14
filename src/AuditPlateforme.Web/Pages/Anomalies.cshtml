@@ -1,0 +1,87 @@
+@page
+@model AnomaliesModel
+@{ ViewData["Title"] = T["Anomalies"]; var plusieurs = Model.Selection.Count > 1; var toutesCategories = Model.Categorie is null; }
+<h1>@T["Anomalies"]</h1>
+<p class="sous-titre">@T["Détail du dernier audit. L'historique est conservé sous forme de comptages (courbes)."]</p>
+
+<form method="get" class="filtres">
+    <input type="hidden" name="f" value="true" />
+    <input type="hidden" name="Tri" value="@Model.Tri" />
+    <input type="hidden" name="Sens" value="@Model.Sens" />
+    <label>@T["Catégorie"]
+        <select name="Categorie" class="auto-envoi">
+            <option value="">@T["Tous"]</option>
+            @foreach (var c in Model.CategoriesDisponibles) { <option value="@c" selected="@(Model.Categorie == c)">@T[c]</option> }
+        </select>
+    </label>
+    <label>@T["Criticité"]
+        <select name="Criticite" class="auto-envoi">
+            <option value="">@T["Toutes"]</option>
+            @foreach (var c in new[] { Criticites.Critique, Criticites.Eleve, Criticites.Moyen, Criticites.ANettoyer })
+            { <option value="@c" selected="@(Model.Criticite == c)">@T[c]</option> }
+        </select>
+    </label>
+    <label>@T["Recherche"]
+        <input type="text" name="Recherche" value="@Model.Recherche" maxlength="100" />
+    </label>
+    <div class="boutons">
+        <button type="submit" class="secondaire">@T["Filtrer"]</button>
+        @if (Model.Total > 0) { <a class="bouton secondaire" href="@Model.LienCsv()">@T["Exporter (CSV)"]</a> }
+    </div>
+    @if (Model.Cibles.Count > 0)
+    {
+        <fieldset class="choix-cibles">
+            <legend>@T["Cible"]</legend>
+            @foreach (var c in Model.Cibles)
+            {
+                <label class="puce"><input type="checkbox" class="auto-envoi" name="c" value="@c" checked="@Model.Selection.Contains(c)" /><span>@c</span></label>
+            }
+        </fieldset>
+    }
+</form>
+
+<div class="carte">
+    @if (Model.Cibles.Count == 0) { <p>@T["Aucun audit n'a encore été réalisé."]</p> }
+    else if (Model.Selection.Count == 0) { <p>@T["Cochez au moins une cible."]</p> }
+    else
+    {
+        <p>
+            @T.F("{0} anomalie(s)", Model.Total)
+            @if (Model.MesureLe is { } d) { <span class="aide">· @T.F("audit du {0}", d.ToLocalTime().ToString("g"))</span> }
+            @if (Model.Total > AnomaliesModel.Max) { <span class="aide">· @T.F("{0} premières affichées (selon le tri)", AnomaliesModel.Max)</span> }
+        </p>
+        <table class="compact triable">
+            <thead><tr>
+                <th><a href="@Model.LienTri("criticite")">@T["Criticité"]@Model.Fleche("criticite")</a></th>
+                <th><a href="@Model.LienTri("score")">@T["Score"]@Model.Fleche("score")</a></th>
+                @if (plusieurs) { <th><a href="@Model.LienTri("cible")">@T["Cible"]@Model.Fleche("cible")</a></th> }
+                @if (toutesCategories) { <th><a href="@Model.LienTri("categorie")">@T["Catégorie"]@Model.Fleche("categorie")</a></th> }
+                @if (Model.AvecType) { <th><a href="@Model.LienTri("type")">@T["Type"]@Model.Fleche("type")</a></th> }
+                <th><a href="@Model.LienTri("objet")">@T[Model.Categorie == Categories.Permissions ? "Dossier" : "Objet"]@Model.Fleche("objet")</a></th>
+                @if (Model.AvecConnexion) { <th><a href="@Model.LienTri("connexion")">@T["Dernière connexion"]@Model.Fleche("connexion")</a></th> }
+                <th><a href="@Model.LienTri("raisons")">@T["Raisons"]@Model.Fleche("raisons")</a></th>
+            </tr></thead>
+            <tbody>
+            @foreach (var a in Model.Lignes)
+            {
+                <tr>
+                    <td><span class="badge crit-@a.Criticite">@T[a.Criticite]</span></td><td>@a.Score</td>
+                    @if (plusieurs) { <td>@a.Cible</td> }
+                    @if (toutesCategories) { <td>@T[a.Categorie]</td> }
+                    @if (Model.AvecType)
+                    {
+                        var ty = Model.TypeObjet(a);
+                        <td>@if (ty is null) { <span class="aide">–</span> } else { <span class="badge type-@(ty == "" ? "aucun" : ty)">@T[AnomaliesModel.LibelleType(ty)!]</span> }</td>
+                    }
+                    <td class="objet"><code>@a.Objet</code></td>
+                    @if (Model.AvecConnexion)
+                    {
+                        <td>@(!Model.Connue(a) ? "–" : Model.Connexion(a)?.ToLocalTime().ToString("d") ?? T["Jamais"])</td>
+                    }
+                    <td>@T.Libre(a.Raisons)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>

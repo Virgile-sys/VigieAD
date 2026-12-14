@@ -1,0 +1,138 @@
+@inject EtatPlateforme Etat
+@inject BaseDonnees Db
+@inject CertificatHttps Cert
+@{
+    var org = Db.LireParametres().NomOrganisation;
+    var connecte = User.Identity?.IsAuthenticated == true;
+    var page = ViewContext.RouteData.Values["page"]?.ToString() ?? "";
+    string Actif(string p) => page.Equals(p, StringComparison.OrdinalIgnoreCase) || page.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase) ? "actif" : "";
+    var admin = User.HasClaim(RolesPlateforme.Claim, RolesPlateforme.Administrateur);
+    var lecteur = User.HasClaim(RolesPlateforme.Claim, RolesPlateforme.Lecteur);
+    var langue = Traducteur.Anglais ? "en" : "fr";
+    var retour = Context.Request.Path + Context.Request.QueryString;
+}
+<!DOCTYPE html>
+<html lang="@langue">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - VigieAD</title>
+    <link rel="icon" href="~/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="apple-touch-icon" href="~/images/vigiead.png" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script src="~/js/tete.js" asp-append-version="true"></script>
+</head>
+<body>
+<header class="entete">
+    <div class="marque">
+        @if (connecte && !Etat.ModeConfiguration)
+        {
+            <button type="button" class="bouton-menu" data-menu aria-controls="menu-principal" aria-expanded="false" aria-label="@T["Menu"]">
+                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+            </button>
+        }
+        <a class="logo" href="~/"><img src="~/images/vigiead-96.png" alt="" width="40" height="40" /></a>
+        <div class="nom">
+            <span class="titre">VigieAD<span class="org">@(string.IsNullOrEmpty(org) ? "" : " · " + org)</span></span>
+            <span class="sous">@T["Annuaire et serveurs de fichiers"]</span>
+        </div>
+    </div>
+    <div class="utilisateur">
+        <form method="post" asp-page="/Langue" class="langue">
+            <input type="hidden" name="retour" value="@retour" />
+            <button type="submit" name="langue" value="fr" class="@(langue == "fr" ? "actif" : "")" lang="fr" title="Français">FR</button>
+            <button type="submit" name="langue" value="en" class="@(langue == "en" ? "actif" : "")" lang="en" title="English">EN</button>
+        </form>
+        @if (connecte)
+        {
+            <span>@(User.FindFirst("name")?.Value ?? User.Identity!.Name)@if (admin || lecteur) { <span class="badge role">@T[admin ? RolesPlateforme.Administrateur : RolesPlateforme.Lecteur]</span> }</span>
+            <form method="post" asp-page="/Deconnexion"><button type="submit" class="lien">@T["Se déconnecter"]</button></form>
+        }
+    </div>
+</header>
+<div class="cadre">
+    @if (connecte && !Etat.ModeConfiguration)
+    {
+        <nav class="menu" id="menu-principal">
+            <a class="@(page == "/Index" ? "actif" : "")" asp-page="/Index"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="M7 15l4-4 3 3 5-6"></path></svg><span>@T["Tableau de bord"]</span></a>
+            <a class="@Actif("/Anomalies")" asp-page="/Anomalies"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"></path><path d="M12 10v4"></path><path d="M12 17h.01"></path></svg><span>@T["Anomalies"]</span></a>
+            <a class="@Actif("/Parc")" asp-page="/Parc"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8"></path><path d="M12 16v4"></path></svg><span>@T["Parc informatique"]</span></a>
+            <a class="@Actif("/Utilisateurs")" asp-page="/Utilisateurs"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"></circle><path d="M2 21c0-4 3-6 7-6s7 2 7 6"></path><path d="M17 4a4 4 0 0 1 0 8"></path><path d="M22 21c0-3-2-5-4-5.5"></path></svg><span>@T["Utilisateurs"]</span></a>
+            @if (admin)
+            {
+                <div class="titre-menu">@T["Configuration"]</div>
+                <a class="@Actif("/Configuration/Domaines")" asp-page="/Configuration/Domaines"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg><span>@T["Domaines AD"]</span></a>
+                <a class="@Actif("/Configuration/Serveurs")" asp-page="/Configuration/Serveurs"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg><span>@T["Serveurs de fichiers"]</span> <span class="badge beta">Beta</span></a>
+                <a class="@Actif("/Configuration/Comptes")" asp-page="/Configuration/Comptes"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg><span>@T["Comptes d'audit"]</span></a>
+                <a class="@(Actif("/Configuration/ComptesUtilisateurs") + Actif("/Configuration/CriticiteOrdinateurs"))" asp-page="/Configuration/ComptesUtilisateurs"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg><span>@T["Criticités"]</span></a>
+                <a class="@Actif("/Configuration/Messagerie")" asp-page="/Configuration/Messagerie"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg><span>@T["Messagerie"]</span></a>
+                <a class="@Actif("/Configuration/Certificat")" asp-page="/Configuration/Certificat"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg><span>@T["Certificat HTTPS"]</span></a>
+                <a class="@Actif("/Configuration/Parametres")" asp-page="/Configuration/Parametres"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg><span>@T["Paramètres"]</span></a>
+                <a class="@Actif("/Configuration/Sauvegarde")" asp-page="/Configuration/Sauvegarde"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg><span>@T["Sauvegarde"]</span></a>
+                <div class="titre-menu">@T["Suivi"]</div>
+                <a class="@Actif("/Configuration/Audits")" asp-page="/Configuration/Audits"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg><span>@T["Audits"]</span></a>
+                <a class="@Actif("/Journal")" asp-page="/Journal"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"></path><path d="M8 9h8M8 13h8M8 17h5"></path></svg><span>@T["Journal"]</span></a>
+            }
+        </nav>
+    }
+    <main class="contenu">
+        @if (TempData["Succes"] is string ok) { <div class="alerte succes">@T.Libre(ok)</div> }
+        @if (TempData["Erreur"] is string ko) { <div class="alerte erreur">@T.Libre(ko)</div> }
+        @if (admin && !Etat.ModeConfiguration)
+        {
+            foreach (var a in AuditPlateforme.Web.Services.Supervision.Lire(Db, T))
+            {
+                <div class="alerte erreur">@a.Message @if (a.Page is not null) { <a asp-page="@a.Page" asp-fragment="@a.Ancre">@T["Ouvrir"]</a> }</div>
+            }
+        }
+        @if (admin && Etat.EntraActif && !Db.LireParametres().RolesActifs && page != "/Configuration/Parametres")
+        {
+            <div class="alerte attention">@T["Rôles non activés : toute personne autorisée est administrateur."] <a asp-page="/Configuration/Parametres" asp-fragment="roles">@T["Activer les rôles"]</a></div>
+        }
+        @if (admin && !Etat.ModeConfiguration && page != "/Configuration/Certificat" && !Context.Request.Cookies.ContainsKey(CertificatHttps.CookieIgnore))
+        {
+            var pBandeau = Db.LireParametres();
+            if (!Etat.EntraActif && page != "/Configuration/Parametres")
+            {
+                <div class="alerte attention bandeau">
+                    <span>@T["Connexion Microsoft non configurée : seul le compte Admin de secours, depuis le serveur, permet d'entrer."] <a asp-page="/Configuration/Parametres" asp-fragment="microsoft">@T["Configurer la connexion Microsoft"]</a></span>
+                    <form method="post" asp-page="/Configuration/Certificat" asp-page-handler="Ignorer">
+                        <input type="hidden" name="retour" value="@retour" />
+                        <button type="submit" class="lien">@T["Ignorer"]</button>
+                    </form>
+                </div>
+            }
+            else if (page != "/Configuration/Parametres" && (pBandeau.AdresseSite == "" || pBandeau.AdresseSite != pBandeau.AdresseDeclareeEntra))
+            {
+                <div class="alerte attention bandeau">
+                    <span>@T[pBandeau.AdresseSite == "" ? "L'adresse du site (nom DNS utilisé par vos collègues) n'est pas encore renseignée." : "L'adresse du site n'est pas encore déclarée dans Entra ID."]
+                        @if (pBandeau.AdresseSite == "") { <a asp-page="/Configuration/Parametres"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg><span>@T["Renseigner l'adresse"]</span></a> } else { <a asp-page="/Configuration/Parametres" asp-fragment="roles">@T["Déclarer l'adresse (section Rôles)"]</a> }</span>
+                    <form method="post" asp-page="/Configuration/Certificat" asp-page-handler="Ignorer">
+                        <input type="hidden" name="retour" value="@retour" />
+                        <button type="submit" class="lien">@T["Ignorer"]</button>
+                    </form>
+                </div>
+            }
+            var (hoteCert, portCert) = CertificatHttps.Cible(pBandeau, Context.Request);
+            var certVu = Cert.EnCache(hoteCert, portCert);
+            var tacheCert = Cert.LireEtat();
+            string? alerteCert = tacheCert?.Resultat == "Echec" ? "Le renouvellement automatique du certificat HTTPS a échoué."
+                : certVu?.ARenouveler == true ? "Le certificat HTTPS est auto-signé ou expire bientôt."
+                : tacheCert is null ? "Le certificat HTTPS n'est pas encore géré par la PKI du domaine (optionnel)." : null;
+            if (alerteCert is not null)
+            {
+                <div class="alerte attention bandeau">
+                    <span>@T[alerteCert] <a asp-page="/Configuration/Certificat"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg><span>@T["Configurer le certificat HTTPS"]</span></a></span>
+                    <form method="post" asp-page="/Configuration/Certificat" asp-page-handler="Ignorer">
+                        <input type="hidden" name="retour" value="@retour" />
+                        <button type="submit" class="lien">@T["Ignorer"]</button>
+                    </form>
+                </div>
+            }
+        }
+        @RenderBody()
+    </main>
+</div>
+<script src="~/js/site.js" asp-append-version="true"></script>
+</body>
+</html>

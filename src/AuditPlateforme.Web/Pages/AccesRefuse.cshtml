@@ -1,0 +1,25 @@
+@page
+@model AccesRefuseModel
+@{ ViewData["Title"] = T["Accès refusé"]; }
+<div class="centre carte">
+    <h1>@T["Accès refusé"]</h1>
+    @switch (Model.Raison)
+    {
+        case "hors-groupe":
+            <p>@T["Votre compte Microsoft n'appartient pas au groupe autorisé à utiliser cette plateforme. Demandez à un administrateur de vous y ajouter."]</p>
+            break;
+        case "trop-de-groupes":
+            <p>@T["Votre compte appartient à trop de groupes pour que Microsoft les transmette dans le jeton. L'administrateur doit activer les rôles (Paramètres, section Rôles) ou restreindre la revendication « groups » aux groupes affectés à l'application."]</p>
+            break;
+        case "sans-role":
+            <p>@T["Votre compte Microsoft n'a aucun rôle sur cette plateforme (Lecteur ou Administrateur). Demandez à un administrateur de vous ajouter à un groupe qui a un rôle."]</p>
+            break;
+        case "echec":
+            <p>@T["La connexion Microsoft a échoué. Réessayez ; si le problème persiste, consultez le journal des événements du serveur."]</p>
+            break;
+        default:
+            <p>@T["Vous n'avez pas accès à cette page."]</p>
+            break;
+    }
+    <a class="bouton" href="/">@T["Réessayer"]</a>
+</div>

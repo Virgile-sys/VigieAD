@@ -1,0 +1,31 @@
+@model AuditPlateforme.Web.Services.Courbes.Graphique
+@using AuditPlateforme.Web.Services
+@{
+    var pas = (string)ViewData["Pas"]!;
+    var global = Model.Type == "Global";
+    ViewData["Large"] = global;
+}
+<div class="carte @(global ? "pleine" : "")">
+    <h2>@T[Model.Cible] <span class="aide">@T[global ? "Somme des domaines sélectionnés" : Model.Type == "Domaine" ? "Domaine AD" : "Serveur de fichiers"]</span></h2>
+    <partial name="_Graphique" model="Model" />
+    <div class="aide">
+        @T["Nombre d'anomalies (critique, élevé, moyen, à nettoyer)."]
+        @if (pas != "jour") { @T["Valeur relevée en fin de période."] }
+        @if (!global)
+        {
+            foreach (var s in Model.Series) { <a asp-page="/Anomalies" asp-route-cible="@Model.Cible" asp-route-categorie="@s.Categorie">@T.F("Détail : {0}", T[s.Categorie])</a> }
+        }
+    </div>
+    <details>
+        <summary>@T["Voir les valeurs"]</summary>
+        <table class="compact">
+            <thead><tr><th>@T["Date"]</th>@foreach (var s in Model.Series) { <th>@T[s.Categorie]</th> }</tr></thead>
+            <tbody>
+            @for (var i = Model.Dates.Count - 1; i >= 0; i--)
+            {
+                <tr><td>@Courbes.Libelle(Model.Dates[i], pas, System.Globalization.CultureInfo.CurrentCulture)</td>@foreach (var s in Model.Series) { <td>@(s.Valeurs[i]?.ToString() ?? "–")</td> }</tr>
+            }
+            </tbody>
+        </table>
+    </details>
+</div>

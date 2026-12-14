@@ -1,0 +1,63 @@
+@model AuditPlateforme.Web.Pages.Configuration.AuditsModel
+<div class="carte">
+    <h2>@T["Lancer un audit maintenant"]</h2>
+    @if (Model.EnCours)
+    {
+        <p><span class="badge info">@T["Audit en cours"]</span> @T.Libre(Model.Etape ?? "")</p>
+        <ol class="etapes-audit" data-auto-actualiser="2000">
+            @foreach (var (h, t) in Model.Etapes) { <li><span class="heure">@h.ToString("HH:mm:ss")</span> @t</li> }
+            <li class="attente">…</li>
+        </ol>
+    }
+    else
+    {
+        <p class="aide">@T["Audite tous les domaines et serveurs actifs. Les comptages du jour sont remplacés par ce nouveau résultat."]</p>
+        <form method="post" asp-page-handler="Lancer" class="boutons">
+            <button type="submit">@T["Lancer l'audit"]</button>
+            <button type="submit" name="rapports" value="true" class="secondaire">@T["Lancer et envoyer les rapports"]</button>
+        </form>
+        @if (Model.Etapes.Count > 0)
+        {
+            <details class="etapes-dernier">
+                <summary>@T["Étapes du dernier audit lancé"]</summary>
+                <ol class="etapes-audit">
+                    @foreach (var (h, t) in Model.Etapes) { <li><span class="heure">@h.ToString("HH:mm:ss")</span> @t</li> }
+                </ol>
+            </details>
+        }
+    }
+</div>
+
+<div class="carte">
+    <div class="entete-carte">
+        <h2>@T["Historique"]</h2>
+        <span class="boutons">
+            <span class="aide">@T.F("Mis à jour à {0}", DateTime.Now.ToString("T"))</span>
+            <button type="button" class="secondaire petit" data-actualiser="@Url.Page("/Configuration/Audits", "Suivi")" data-cible="suivi-audits">@T["Actualiser"]</button>
+        </span>
+    </div>
+    @if (Model.Executions.Count == 0) { <p class="vide">@T["Aucun audit pour le moment."]</p> }
+    else
+    {
+        <table class="compact">
+            <thead><tr><th>@T["Début"]</th><th>@T["Durée"]</th><th>@T["Déclenchement"]</th><th>@T["Statut"]</th><th>@T["Détail"]</th></tr></thead>
+            <tbody>
+            @foreach (var e in Model.Executions)
+            {
+                <tr>
+                    <td>@e.Debut.ToLocalTime().ToString("g")</td>
+                    <td>@(e.Fin is { } f ? ((int)(f - e.Debut).TotalMinutes + " min " + (f - e.Debut).Seconds + " s") : "…")</td>
+                    <td>@T[e.Declenchement]</td>
+                    <td><span class="badge @(e.Statut == "Terminé" ? "ok" : e.Statut == "EnCours" ? "info" : "echec")">@T[Execution.Libelle(e.Statut)]</span></td>
+                    <td>
+                        @if (e.Messages.Count > 0)
+                        {
+                            <details class="fiche" data-id="@e.Id"><summary>@T["Détails"] <span class="aide">(@e.Messages.Count)</span></summary><pre class="messages">@string.Join("\n", e.Messages.Select(m => T.Libre(m)))</pre></details>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>

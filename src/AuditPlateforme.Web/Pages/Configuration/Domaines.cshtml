@@ -1,0 +1,78 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.DomainesModel
+@{ ViewData["Title"] = T["Domaines AD"]; }
+<h1>@T["Domaines Active Directory"]</h1>
+<p class="sous-titre">@T["Chaque domaine actif est audité tous les jours (comptes utilisateurs et/ou ordinateurs)."]</p>
+
+<div class="carte">
+    @if (Model.Domaines.Count == 0) { <p class="vide">@T["Aucun domaine configuré."]</p> }
+    else
+    {
+        <table>
+            <thead><tr><th>@T["Domaine"]</th><th>@T["Contrôleur"]</th><th>@T["Compte utilisé"]</th><th>@T["Audits"]</th><th>@T["Accès"]</th><th>@T["État"]</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var d in Model.Domaines)
+            {
+                <tr>
+                    <td><strong>@d.Nom</strong></td>
+                    <td><code title="@d.ControleurDomaine">@(d.ControleurDomaine.EndsWith("." + d.Nom, StringComparison.OrdinalIgnoreCase) ? d.ControleurDomaine[..^(d.Nom.Length + 1)] : d.ControleurDomaine)</code></td>
+                    <td>@(d.CompteServiceId is { } cid && Model.Comptes.TryGetValue(cid, out var lib) ? lib : T["À définir"])</td>
+                    <td>@(string.Join(", ", new[] { d.AuditComptes ? T["Utilisateurs"] : null, d.AuditOrdinateurs ? T["Ordinateurs"] : null }.Where(x => x != null)))</td>
+                    <td>
+                        @if (d.DernierTestLe is null) { <span class="badge non">@T["Non testé"]</span> }
+                        else if (d.DernierTestReussi) { <span class="badge ok" title="@T.Libre(d.DernierTestMessage ?? "")">@T["Vérifié"]</span> }
+                        else { <span class="badge echec" title="@T.Libre(d.DernierTestMessage ?? "")">@T["Échec"]</span> }
+                        @if (d.DernierTestLe is { } dt) { <div class="aide">@dt.ToLocalTime().ToString("dd/MM HH:mm")</div> }
+                    </td>
+                    <td>@if (d.Actif) { <span class="badge ok">@T["Actif"]</span> } else { <span class="badge non">@T["Inactif"]</span> }</td>
+                    <td class="actions">
+                        <form method="post" asp-page-handler="Tester" asp-route-id="@d.Id"><button type="submit" class="secondaire petit">@T["Tester l'accès"]</button></form>
+                        <a class="bouton secondaire petit" asp-route-id="@d.Id">@T["Modifier"]</a>
+                        <form method="post" asp-page-handler="Supprimer" asp-route-id="@d.Id" data-confirmer="@T.F("Supprimer le domaine « {0} » ? L'historique des audits sera conservé.", d.Nom)">
+                            <button type="submit" class="danger">@T["Supprimer"]</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>
+
+<div class="carte">
+    <h2>@(Model.Edition ? "Modifier le domaine" : "Ajouter un domaine")</h2>
+    <form method="post" asp-page-handler="Enregistrer" class="formulaire">
+        <input type="hidden" asp-for="Form.Id" />
+        <div>
+            <label asp-for="Form.Nom">@T["Nom DNS du domaine"]</label>
+            <input asp-for="Form.Nom" type="text" maxlength="253" placeholder="contoso.local" />
+            <span asp-validation-for="Form.Nom" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.ControleurDomaine">@T["Contrôleur de domaine à interroger"]</label>
+            <input asp-for="Form.ControleurDomaine" type="text" maxlength="253" placeholder="dc1.contoso.local" />
+            <span asp-validation-for="Form.ControleurDomaine" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.CompteId">@T["Compte d'accès à ce domaine"]</label>
+            <select asp-for="Form.CompteId">
+                <option value="">@T["Choisir un compte..."]</option>
+                @foreach (var c in Model.Comptes) { <option value="@c.Key">@c.Value</option> }
+            </select>
+            <div class="aide">@T["L'accès est vérifié à l'enregistrement. Créez les comptes dans"] <a asp-page="/Configuration/Comptes">@T["Comptes d'audit"]</a>
+                @T["(un compte en lecture seule suffit : utilisateur du domaine standard)."]</div>
+            <span asp-validation-for="Form.CompteId" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label>@T["Audits à réaliser"]</label>
+            <label class="case"><input asp-for="Form.AuditComptes" type="checkbox" /> @T["Comptes utilisateurs"]</label>
+            <label class="case"><input asp-for="Form.AuditOrdinateurs" type="checkbox" /> @T["Ordinateurs et BitLocker"]</label>
+            <span asp-validation-for="Form.AuditComptes" class="erreur-champ"></span>
+        </div>
+        <div><label class="case"><input asp-for="Form.Actif" type="checkbox" /> @T["Domaine actif"]</label></div>
+        <div class="boutons">
+            <button type="submit">@T["Enregistrer et vérifier l'accès"]</button>
+            @if (Model.Edition) { <a class="bouton secondaire" asp-page="/Configuration/Domaines">@T["Annuler"]</a> }
+        </div>
+    </form>
+</div>

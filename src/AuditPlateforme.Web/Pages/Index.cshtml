@@ -1,0 +1,218 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = T["Tableau de bord"];
+    var admin = User.HasClaim(RolesPlateforme.Claim, RolesPlateforme.Administrateur);
+    // Prenom + Nom (Entra ID) ; a defaut, le nom affiche du compte. Compte de secours : « Admin ».
+    var prenomSeul = User.FindFirst("given_name")?.Value ?? User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value;
+    var nomSeul = User.FindFirst("family_name")?.Value ?? User.FindFirst(System.Security.Claims.ClaimTypes.Surname)?.Value;
+    var prenom = User.Identity?.AuthenticationType == "Secours" ? "Admin"
+        : !string.IsNullOrWhiteSpace(prenomSeul) && !string.IsNullOrWhiteSpace(nomSeul) ? $"{prenomSeul} {nomSeul}"
+        : (User.FindFirst("name")?.Value ?? User.Identity?.Name ?? "").Trim();
+}
+<div class="carte accueil">
+    <div class="texte">
+        <h1>@(prenom == "" ? T["Bonjour"] : T.F("Bonjour {0}", prenom))</h1>
+        <p class="sous-titre">
+            @T.F("Audit quotidien à {0}.", Model.HeureAudit)
+            @if (Model.AuditEnCours) { <span class="badge info">@T["Audit en cours"]</span> }
+            else if (Model.DerniereExecution is { } ex) { @T.F("Dernier audit : {0} ({1}).", ex.Debut.ToLocalTime().ToString("g"), T[Execution.Libelle(ex.Statut)]) }
+        </p>
+        @if (!Model.RienAConfigurer) { <a class="bouton" asp-page="/Anomalies">@T["Voir les anomalies"]</a> }
+    </div>
+    <img class="illustration" src="~/images/avatar.png" alt="" width="190" height="195" />
+</div>
+
+@if (Model.RienAConfigurer)
+{
+    <div class="carte">
+        <h2>@T["Pour commencer"]</h2>
+        @if (admin)
+        {
+            <ol class="etapes">
+                <li>@T["Créez les comptes d'audit qui permettent de lire chaque domaine et chaque serveur."] <a asp-page="/Configuration/Comptes">@T["Comptes d'audit"]</a></li>
+                <li>@T["Ajoutez vos domaines Active Directory : l'accès est vérifié à l'enregistrement."] <a asp-page="/Configuration/Domaines">@T["Domaines AD"]</a></li>
+                <li>@T["Ajoutez vos serveurs de fichiers."] <a asp-page="/Configuration/Serveurs">@T["Serveurs de fichiers"]</a></li>
+                <li>@T["Lancez un premier audit sans attendre la nuit."] <a asp-page="/Configuration/Audits">@T["Audits"]</a></li>
+            </ol>
+        }
+        else { <p>@T["Aucun domaine ni serveur n'est encore configuré. Un administrateur de la plateforme doit les ajouter."]</p> }
+    </div>
+}
+else
+{
+    <form method="get" class="filtres">
+        <label>@T["Période"]
+            <select name="Periode" class="auto-envoi">
+                <option value="30" selected="@(Model.Periode == 30)">@T["30 derniers jours"]</option>
+                <option value="90" selected="@(Model.Periode == 90)">@T["90 derniers jours"]</option>
+                <option value="365" selected="@(Model.Periode == 365)">@T["12 derniers mois"]</option>
+                <option value="0" selected="@(Model.Periode == 0)">@T["Tout l'historique"]</option>
+            </select>
+        </label>
+        <label>@T["Périodicité"]
+            <select name="Pas" class="auto-envoi">
+                <option value="jour" selected="@(Model.Pas == "jour")">@T["Par jour"]</option>
+                <option value="semaine" selected="@(Model.Pas == "semaine")">@T["Par semaine"]</option>
+                <option value="mois" selected="@(Model.Pas == "mois")">@T["Par mois"]</option>
+            </select>
+        </label>
+        <noscript><button type="submit" class="secondaire">@T["Afficher"]</button></noscript>
+        <input type="hidden" name="f" value="true" />
+        <fieldset class="choix-cibles">
+            <legend>@T["Domaines et serveurs affichés"]</legend>
+            @foreach (var c in Model.Cibles)
+            {
+                <label class="puce"><input type="checkbox" class="auto-envoi" name="c" value="@c.Nom" checked="@Model.Selection.Contains(c.Nom)" /><span>@c.Nom</span></label>
+            }
+        </fieldset>
+    </form>
+
+        var courbeGlobale = Model.Graphiques.FirstOrDefault(g => g.Type == "Global");
+        var camembertGlobal = Model.Camemberts.FirstOrDefault();
+        var camembertsDomaines = Model.Camemberts.Skip(1).ToList();
+        var bitlockerGlobal = Model.CamembertsBitlocker.FirstOrDefault();
+        var bitlockerDomaines = Model.CamembertsBitlocker.Skip(1).ToList();
+        var comptesGlobal = Model.CamembertsComptes.FirstOrDefault();
+        var comptesDomaines = Model.CamembertsComptes.Skip(1).ToList();
+        var k = Model.Comptes;
+        ViewData["Pas"] = Model.Pas;
+    @if (Model.Selection.Count == 0)
+    {
+        <div class="alerte info">@T["Cochez au moins un domaine ou un serveur."]</div>
+    }
+    else
+    {
+        // Sections repliables (clic sur le titre) ; l'etat ouvert/ferme est memorise dans le navigateur (site.js).
+        @if (Model.StatistiquesGlobales)
+        {
+            <details class="section" id="section-globales" open>
+                <summary><h2 class="titre-section">@T["Statistiques globales"]</h2></summary>
+                @if (courbeGlobale is not null) { <partial name="_CarteCourbe" model="courbeGlobale" /> }
+                @if (Model.AnomaliesUtilisateurs is not null || Model.AnomaliesOrdinateurs is not null)
+                {
+                    <div class="graphes camemberts">
+                        @foreach (var cm in new[] { Model.AnomaliesUtilisateurs, Model.AnomaliesOrdinateurs })
+                        {
+                            if (cm is null) { continue; }
+                            <div class="carte">
+                                <h2>@if (cm.LienTitre is not null) { <a class="lien-titre" href="@cm.LienTitre">@T[cm.Titre]</a> } else { @T[cm.Titre] } <span class="aide">@T["avec et sans anomalie, au dernier audit"]</span></h2>
+                                <partial name="_Camembert" model="cm" />
+                            </div>
+                        }
+                    </div>
+                }
+            </details>
+        }
+        <details class="section" id="section-anomalies" open>
+            <summary><h2 class="titre-section">@T["Anomalies"]</h2></summary>
+            @if (Model.DerniereMesure is null)
+            {
+                <div class="alerte info">@T["Aucune mesure sur cette période. Les courbes apparaissent après le premier audit."]</div>
+            }
+            <div class="graphes">
+                @foreach (var g in Model.Graphiques.Where(g => g.Type != "Global" && g.Dates.Count > 0)) { <partial name="_CarteCourbe" model="g" /> }
+            </div>
+        </details>
+
+        @if (Model.ComptesDisponibles)
+        {
+            <details class="section" id="section-utilisateurs" open>
+                <summary><h2 class="titre-section">@T["Utilisateurs"]</h2></summary>
+                <div class="carte pleine">
+                    <div class="grille compteurs">
+                        <a class="tuile" href="@Model.LienUtilisateurs()"><div class="libelle">@T["Comptes"]</div><div class="nombre">@k.Total</div><div class="evolution">@T.F("dont {0} activés", k.Actifs)</div></a>
+                        <a class="tuile" href="@Model.LienUtilisateurs("Type=privilegies", "Masquer=true")"><div class="libelle">@T["À privilèges"]</div><div class="nombre">@k.Privilegies</div><div class="evolution">@T["comptes activés"]</div></a>
+                        <a class="tuile" href="@Model.LienUtilisateurs("Etat=dormants")"><div class="libelle">@T["Dormants"]</div><div class="nombre">@k.Dormants</div><div class="evolution">@T["inactifs, obsolètes ou jamais utilisés"]</div></a>
+                        <a class="tuile" href="@Model.LienUtilisateurs("MotDePasse=sansexpiration", "Masquer=true")"><div class="libelle">@T["Mot de passe sans expiration"]</div><div class="nombre">@k.SansExpiration</div><div class="evolution">@T["comptes activés"]</div></a>
+                    </div>
+                    @if (comptesGlobal is not null)
+                    {
+                        <h3 class="sous-titre-carte"><a class="lien-titre" href="@comptesGlobal.LienTitre">@T["Usage des comptes activés"]</a></h3>
+                        <partial name="_Camembert" model="comptesGlobal" />
+                    }
+                </div>
+                @if (comptesDomaines.Count > 1)
+                {
+                    <div class="graphes camemberts">
+                        @foreach (var cm in comptesDomaines)
+                        {
+                            <div class="carte">
+                                <h2>@if (cm.LienTitre is not null) { <a class="lien-titre" href="@cm.LienTitre">@T[cm.Titre]</a> } else { @T[cm.Titre] } <span class="aide">@T["Usage des comptes activés"]</span></h2>
+                                <partial name="_Camembert" model="cm" />
+                            </div>
+                        }
+                    </div>
+                }
+            </details>
+        }
+
+        @if (Model.InventaireDisponible)
+        {
+            <details class="section" id="section-parc" open>
+                <summary><h2 class="titre-section">@T["Parc informatique"]</h2></summary>
+                <div class="carte pleine">
+                    <div class="grille compteurs">
+                        <a class="tuile" asp-page="/Parc" asp-route-domaine="@Model.DomaineUnique" asp-route-type="postes" asp-route-etat="actifs">
+                            <div class="libelle">@T["PC actifs"]</div><div class="nombre">@Model.PcActifs</div>
+                            <div class="evolution">@T["postes de travail"]</div>
+                        </a>
+                        <a class="tuile" asp-page="/Parc" asp-route-domaine="@Model.DomaineUnique" asp-route-type="serveurs" asp-route-etat="actifs">
+                            <div class="libelle">@T["Serveurs actifs"]</div><div class="nombre">@Model.ServeursActifs</div>
+                            <div class="evolution">@T["serveurs Windows et autres"]</div>
+                        </a>
+                        <a class="tuile" asp-page="/Parc" asp-route-domaine="@Model.DomaineUnique">
+                            <div class="libelle">@T["Ordinateurs dans l'annuaire"]</div><div class="nombre">@Model.TotalOrdinateurs</div>
+                            <div class="evolution">@T["y compris inactifs et désactivés"]</div>
+                        </a>
+                    </div>
+                    @if (camembertGlobal is not null)
+                    {
+                        <h3 class="sous-titre-carte"><a class="lien-titre" href="@camembertGlobal.LienTitre">@T["Systèmes d'exploitation des ordinateurs actifs"]</a></h3>
+                        <partial name="_Camembert" model="camembertGlobal" />
+                    }
+                </div>
+                @if (camembertsDomaines.Count > 1)
+                {
+                    <div class="graphes camemberts">
+                        @foreach (var cm in camembertsDomaines)
+                        {
+                            <div class="carte">
+                                <h2>@if (cm.LienTitre is not null) { <a class="lien-titre" href="@cm.LienTitre">@T[cm.Titre]</a> } else { @T[cm.Titre] } <span class="aide">@T["Systèmes d'exploitation des ordinateurs actifs"]</span></h2>
+                                <partial name="_Camembert" model="cm" />
+                            </div>
+                        }
+                    </div>
+                }
+            </details>
+        }
+
+        @if (bitlockerGlobal is not null)
+        {
+            <details class="section" id="section-bitlocker" open>
+                <summary><h2 class="titre-section">BitLocker</h2></summary>
+                <div class="carte pleine">
+                    <h3 class="sous-titre-carte"><a class="lien-titre" href="@bitlockerGlobal.LienTitre">@T["BitLocker des postes de travail actifs"]</a></h3>
+                    <partial name="_Camembert" model="bitlockerGlobal" />
+                </div>
+                @if (bitlockerDomaines.Count > 1)
+                {
+                    <div class="graphes camemberts">
+                        @foreach (var cm in bitlockerDomaines)
+                        {
+                            <div class="carte">
+                                <h2>@if (cm.LienTitre is not null) { <a class="lien-titre" href="@cm.LienTitre">@T[cm.Titre]</a> } else { @T[cm.Titre] } <span class="aide">@T["BitLocker des postes de travail actifs"]</span></h2>
+                                <partial name="_Camembert" model="cm" />
+                            </div>
+                        }
+                    </div>
+                }
+            </details>
+        }
+    }
+    var sansDonnees = Model.Graphiques.Where(g => g.Dates.Count == 0).Select(g => g.Cible).ToList();
+    @if (sansDonnees.Count > 0 && Model.DerniereMesure is not null)
+    {
+        <p class="aide">@T.F("Pas encore de mesure pour : {0}.", string.Join(", ", sansDonnees))</p>
+    }
+}

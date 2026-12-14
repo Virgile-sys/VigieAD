@@ -1,0 +1,50 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.SauvegardeModel
+@{ ViewData["Title"] = T["Sauvegarde"]; }
+<h1>@T["Sauvegarde et migration"]</h1>
+<p class="sous-titre">@T["Pour déplacer la plateforme vers un autre serveur ou une autre entreprise : exportez ici, installez la plateforme sur le nouveau serveur, puis importez le fichier."]</p>
+
+<div class="carte">
+    <h2>@T["Exporter la configuration"]</h2>
+    <p>@T["Le fichier contient tous les paramètres, comptes et mots de passe, chiffrés (AES-256) avec la phrase secrète choisie. Sans cette phrase, il est inexploitable : conservez-la séparément du fichier."]</p>
+    <form method="post" asp-page-handler="Exporter" class="formulaire">
+        <div>
+            <label asp-for="Phrase">@T.F("Phrase secrète ({0} caractères minimum)", Sauvegarde.LongueurMinPhrase)</label>
+            <input asp-for="Phrase" type="password" autocomplete="new-password" />
+            <span asp-validation-for="Phrase" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="PhraseConfirmation">@T["Confirmer la phrase secrète"]</label>
+            <input asp-for="PhraseConfirmation" type="password" autocomplete="new-password" />
+            <span asp-validation-for="PhraseConfirmation" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label class="case"><input asp-for="InclureMicrosoft" type="checkbox" /> @T["Inclure la connexion Microsoft (Entra ID)"]</label>
+            <div class="aide">@T["Décochez pour une installation dans une autre entreprise, qui aura sa propre inscription d'application."]</div>
+        </div>
+        <div class="boutons"><button type="submit">@T["Télécharger le fichier de configuration"]</button></div>
+    </form>
+</div>
+
+<div class="carte">
+    <h2>@T["Importer une configuration"]</h2>
+    <div class="alerte attention">@T["L'import remplace tous les domaines, serveurs, comptes et paramètres de messagerie actuels. L'historique des audits est conservé."]</div>
+    <form method="post" asp-page-handler="Importer" enctype="multipart/form-data" class="formulaire">
+        <div>
+            <label asp-for="Fichier">@T["Fichier .auditcfg"]</label>
+            <input asp-for="Fichier" type="file" accept=".auditcfg" />
+            <span asp-validation-for="Fichier" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label for="PhraseImport">@T["Phrase secrète"]</label>
+            <input id="PhraseImport" name="Phrase" type="password" autocomplete="off" />
+            <span asp-validation-for="Phrase" class="erreur-champ"></span>
+            <span class="erreur-champ">@(Model.ModelState["PhraseImport"]?.Errors.FirstOrDefault()?.ErrorMessage)</span>
+        </div>
+        <div>
+            <label class="case"><input asp-for="ConfirmerRemplacement" type="checkbox" /> @T["Je confirme le remplacement de la configuration actuelle"]</label>
+            <span asp-validation-for="ConfirmerRemplacement" class="erreur-champ"></span>
+        </div>
+        <div class="boutons"><button type="submit">@T["Importer"]</button></div>
+    </form>
+</div>

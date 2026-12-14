@@ -1,0 +1,6 @@
+@{ var courante = ViewContext.RouteData.Values["page"]?.ToString(); }
+<h1>@T["Paramétrage des criticités"]</h1>
+<nav class="onglets" aria-label="@T["Paramétrage des criticités"]">
+    <a class="@(courante == "/Configuration/ComptesUtilisateurs" ? "actif" : "")" aria-current="@(courante == "/Configuration/ComptesUtilisateurs" ? "page" : null)" asp-page="/Configuration/ComptesUtilisateurs">@T["Criticité utilisateurs"]</a>
+    <a class="@(courante == "/Configuration/CriticiteOrdinateurs" ? "actif" : "")" aria-current="@(courante == "/Configuration/CriticiteOrdinateurs" ? "page" : null)" asp-page="/Configuration/CriticiteOrdinateurs">@T["Criticité ordinateurs"]</a>
+</nav>

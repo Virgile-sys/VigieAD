@@ -1,0 +1,302 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.ParametresModel
+@{ ViewData["Title"] = T["Paramètres"]; }
+<h1>@T["Paramètres"]</h1>
+
+<div class="carte">
+    <h2>@T["Général et planification"]</h2>
+    <form method="post" asp-page-handler="General" class="formulaire">
+        <div>
+            <label asp-for="General.NomOrganisation">@T["Nom de l'organisation"]</label>
+            <input asp-for="General.NomOrganisation" type="text" maxlength="64" />
+            <span asp-validation-for="General.NomOrganisation" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="General.HeureAudit">@T["Heure de l'audit quotidien"]</label>
+            <input asp-for="General.HeureAudit" type="time" />
+            <span asp-validation-for="General.HeureAudit" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="General.AdresseSite">@T["Adresse du site"]</label>
+            <input asp-for="General.AdresseSite" type="text" maxlength="260" placeholder="audit.mondomaine.local" />
+            <div class="aide">@T["Nom DNS par lequel vos collègues ouvrent le site (sans https://). Utilisé pour la connexion Microsoft, le certificat HTTPS et les liens des mails."]</div>
+            @if (Model.AdresseNonDeclaree)
+            {
+                <div class="alerte attention">@T["Cette adresse doit encore être déclarée dans Entra ID."] <a href="#roles">@T["Déclarer l'adresse (section Rôles)"]</a></div>
+            }
+            <span asp-validation-for="General.AdresseSite" class="erreur-champ"></span>
+        </div>
+        <div class="boutons"><button type="submit">@T["Enregistrer"]</button></div>
+    </form>
+</div>
+
+<h2 class="titre-section" id="secours">@T["Compte de secours"]</h2>
+<p class="sous-titre">@T["Le compte « Admin » permet d'entrer si la connexion Microsoft ne fonctionne pas. Il n'est utilisable que depuis le serveur lui-même, et se verrouille 15 minutes après 5 essais incorrects."]</p>
+<div class="carte">
+    <h2>@T["Changer le mot de passe"]</h2>
+    @if (Model.SecoursModifie is { } sm) { <p class="aide">@T.F("Dernière modification : {0}.", sm.ToLocalTime().ToString("g"))</p> }
+    <form method="post" asp-page-handler="MotDePasse" class="formulaire">
+        <div>
+            <label asp-for="Actuel">@T["Mot de passe actuel"]</label>
+            <input asp-for="Actuel" type="password" autocomplete="current-password" maxlength="256" />
+            <span asp-validation-for="Actuel" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Nouveau">@T["Nouveau mot de passe"]</label>
+            <input asp-for="Nouveau" type="password" autocomplete="new-password" minlength="14" maxlength="256" />
+            <div class="aide">@T["14 caractères au moins. Une phrase de passe est idéale. Conservez-la dans votre coffre de mots de passe."]</div>
+            <span asp-validation-for="Nouveau" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Confirmation">@T["Confirmation"]</label>
+            <input asp-for="Confirmation" type="password" autocomplete="new-password" maxlength="256" />
+        </div>
+        <div class="boutons"><button type="submit">@T["Enregistrer"]</button></div>
+    </form>
+    <p class="aide">@T["Mot de passe perdu : un administrateur du serveur crée un fichier vide RECONFIGURER dans le dossier Donnees et redémarre le site, puis définit un nouveau mot de passe sur https://localhost/."]</p>
+</div>
+
+<h2 class="titre-section" id="microsoft">@T["Connexion Microsoft (Entra ID)"]</h2>
+<p class="sous-titre">@T["Permet à vos collègues de se connecter avec leur compte Microsoft (Entra ID, MFA). Le serveur doit pouvoir joindre login.microsoftonline.com et graph.microsoft.com en HTTPS."]</p>
+
+@if (Model.Termine)
+{
+    <div class="carte succes-carte">
+        <h2>@T["Connexion Microsoft configurée"]</h2>
+        @if (Model.ResultatAuto is { } r)
+        {
+            <p>@T.F("L'application a été créée dans Entra ID par {0} :", r.Administrateur)</p>
+            <ul>
+                <li>@T["authentification par certificat (aucun secret client) ;"]</li>
+                <li>@T.F("rôle Administrateur pour le groupe « {0} », dont vous êtes membre ;", r.GroupeNom)</li>
+                <li>@T["rôle Lecteur pour le groupe « Plateforme d'audit - Lecteurs » (vide pour l'instant) ;"]</li>
+                <li>@T["consentement limité à la connexion (openid, profile, User.Read)."]</li>
+            </ul>
+            @foreach (var a in Model.Avertissements) { <div class="alerte attention">@T[a]</div> }
+        }
+        <p>@T["La connexion Microsoft est active. Vos collègues se connectent avec leur compte Microsoft sur l'adresse du site."]</p>
+    </div>
+}
+
+@if (Model.MessageAuto is string m) { <div class="alerte @(Model.MessageAutoInfo ? "info" : "erreur")">@T.Libre(m)</div> }
+
+@if (Model.Connecte && Model.Demande is null)
+{
+    <div class="carte">
+        <h2>@T["Connexion Microsoft active"] <span class="badge ok">@T["Connecté"]</span></h2>
+        <dl class="details">
+            <dt>@T["ID de l'annuaire (locataire)"]</dt><dd><code>@Model.Form.TenantId</code></dd>
+            <dt>@T["ID de l'application"]</dt><dd><code>@Model.Form.ClientId</code></dd>
+            <dt>@T["Authentification de l'application"]</dt><dd>@T[Model.CertificatExpiration is null ? "Secret client" : "Certificat"]@if (Model.CertificatExpiration is { } ce) { @T.F(" (jusqu'au {0})", ce.ToLocalTime().ToString("d")) }</dd>
+            <dt>@T["Rôles"]</dt><dd>@T[Model.RolesActifs ? "Activés" : "Non activés"]</dd>
+        </dl>
+        <p class="aide">@T["Les rôles et l'adresse déclarée dans Entra ID se gèrent dans la section Rôles ci-dessous. Pour changer de locataire, d'application ou de secret : bloc « Configuration manuelle » ci-dessous."]</p>
+        <form method="post" asp-page-handler="Deconnecter" data-confirmer="@T["Déconnecter la plateforme d'Entra ID ? Les sessions Microsoft en cours sont fermées immédiatement ; seul le compte Admin de secours, depuis le serveur, permettra ensuite d'entrer."]">
+            <button type="submit" class="danger">@T["Déconnecter d'Entra ID"]</button>
+        </form>
+    </div>
+    var s = Model.Session;
+    <h2 class="titre-section" id="roles">@T["Rôles"]</h2>
+    <p class="sous-titre">@T["Lecteur : consulte les courbes et les anomalies. Administrateur : configure aussi la plateforme. Les rôles sont donnés à des groupes Entra ID."]</p>
+@if (ViewData["Info"] is string info) { <div class="alerte info">@info</div> }
+
+<div class="carte">
+    <h2>@T["Connexion Microsoft pour modifier les rôles"]</h2>
+    @if (s.Active)
+    {
+        <p><span class="badge ok">@T["Session active"]</span> @T.F("jusqu'à {0}. Les droits temporaires sont retirés à la fermeture.", s.Expiration!.Value.ToLocalTime().ToString("t"))</p>
+        <form method="post" asp-page-handler="Fermer"><button type="submit" class="secondaire">@T["Fermer la session"]</button></form>
+    }
+    else if (s.EnAttente)
+    {
+        <p>@T["Ouvrez la page Microsoft ci-dessous, saisissez le code, connectez-vous avec un compte administrateur Entra, puis revenez ici."]</p>
+        <p><a href="@s.Url" target="_blank" rel="noopener noreferrer">@s.Url</a> · <span class="code code-grand">@s.CodeUtilisateur</span></p>
+        <form method="post" asp-page-handler="Verifier"><button type="submit">@T["J'ai terminé la connexion"]</button></form>
+    }
+    else if (Model.Occupe)
+    {
+        <p>@T["Un autre administrateur gère les rôles en ce moment. Réessayez dans quelques minutes."]</p>
+    }
+    else
+    {
+        <p class="aide">@T["La plateforme ne détient aucun droit d'écriture dans Entra ID. Pour modifier les rôles, connectez-vous avec un compte administrateur Entra (Administrateur général ou Administrateur de rôle privilégié) : la session dure 20 minutes au plus."]</p>
+        <form method="post" asp-page-handler="Connecter"><button type="submit">@T["Se connecter avec Microsoft"]</button></form>
+    }
+</div>
+
+@if (Model.P.AdresseSite != "" && Model.P.AdresseSite != Model.P.AdresseDeclareeEntra)
+{
+    <div class="carte">
+        <h2>@T["Adresse du site dans Entra ID"]</h2>
+        <p>@T.F("L'adresse « {0} » n'est pas encore déclarée dans l'application Entra : la connexion par ce nom échouera tant qu'elle ne l'est pas.", Model.P.AdresseSite)</p>
+        @if (s.Active)
+        {
+            <form method="post" asp-page-handler="DeclarerAdresse"><button type="submit">@T["Déclarer l'adresse dans Entra ID"]</button></form>
+        }
+        else { <p class="aide">@T["Connectez-vous d'abord avec Microsoft (ci-dessus)."]</p> }
+    </div>
+}
+
+@if (!Model.P.RolesActifs)
+{
+    <div class="carte">
+        <h2>@T["Activer les rôles"]</h2>
+        <div class="alerte attention">@T["Les rôles ne sont pas encore activés : toute personne autorisée à se connecter est administrateur."]</div>
+        <p>@T["L'activation crée les rôles Lecteur et Administrateur dans l'application Entra et donne le rôle Administrateur aux personnes et groupes qui ont déjà accès : personne ne perd son accès."]</p>
+        @if (s.Active)
+        {
+            <form method="post" asp-page-handler="ActiverRoles"><button type="submit">@T["Activer les rôles"]</button></form>
+        }
+        else { <p class="aide">@T["Connectez-vous d'abord avec Microsoft (ci-dessus)."]</p> }
+    </div>
+}
+else
+{
+    <div class="carte">
+        <h2>@T["Affectations"]</h2>
+        @if (Model.P.AffectationsLuesLe is { } lu) { <p class="aide">@T.F("Lues dans Entra ID le {0}.", lu.ToLocalTime().ToString("g"))</p> }
+        @if (Model.P.Affectations.Count == 0) { <p class="vide">@T["Connectez-vous pour afficher les affectations."]</p> }
+        else
+        {
+            <table class="compact">
+                <thead><tr><th>@T["Nom"]</th><th>@T["Type"]</th><th>@T["Rôle"]</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var a in Model.P.Affectations)
+                {
+                    <tr>
+                        <td>@a.Nom</td><td>@T[a.Type]</td><td>@T[a.Role]</td>
+                        <td class="actions">
+                            @if (s.Active)
+                            {
+                                <form method="post" asp-page-handler="Retirer" data-confirmer="@T.F("Retirer le rôle {0} à « {1} » ?", T[a.Role], a.Nom)">
+                                    <input type="hidden" name="affectationId" value="@a.Id" />
+                                    <button type="submit" class="danger">@T["Retirer"]</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+    </div>
+
+    @if (s.Active)
+    {
+        <div class="carte">
+            <h2>@T["Donner un rôle à un groupe"]</h2>
+            <form method="get" class="filtres" action="#roles">
+                <label>@T["Nom du groupe (début)"] <input type="text" name="Recherche" value="@Model.Recherche" maxlength="64" /></label>
+                <div class="boutons"><button type="submit" class="secondaire">@T["Chercher"]</button></div>
+            </form>
+            @if (Model.Resultats.Count > 0)
+            {
+                <table class="compact">
+                    <thead><tr><th>@T["Groupe"]</th><th>@T["Description"]</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var g in Model.Resultats)
+                    {
+                        <tr>
+                            <td>@g.Nom</td><td class="aide">@g.Description</td>
+                            <td class="actions">
+                                @foreach (var role in new[] { RolesPlateforme.Lecteur, RolesPlateforme.Administrateur })
+                                {
+                                    <form method="post" asp-page-handler="Affecter">
+                                        <input type="hidden" name="groupeId" value="@g.Id" />
+                                        <input type="hidden" name="groupeNom" value="@g.Nom" />
+                                        <input type="hidden" name="role" value="@role" />
+                                        <button type="submit" class="secondaire petit">@T[role]</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            }
+            <p class="aide">@T["Affecter un groupe à une application demande une licence Entra ID P1 (incluse dans Microsoft 365 Business Premium et E3/E5). Un changement de rôle s'applique à la prochaine connexion de la personne."]</p>
+        </div>
+    }
+}
+}
+else
+{
+<div class="carte">
+    <h2>@T["Connexion Microsoft automatique (recommandé)"]</h2>
+    @if (Model.Demande is { } d)
+    {
+        <ol class="etapes">
+            <li>@T["Ouvrez cette page dans un nouvel onglet :"] <a href="@d.UrlVerification" target="_blank" rel="noopener noreferrer">@d.UrlVerification</a></li>
+            <li>@T["Saisissez ce code :"] <code class="code-grand">@d.CodeUtilisateur</code></li>
+            <li>@T["Connectez-vous avec un compte Administrateur général ou Administrateur d'application cloud."]</li>
+            <li>@T["Microsoft affiche « Microsoft Graph Command Line Tools » et les autorisations demandées : acceptez, de préférence sans cocher « Consentement au nom de votre organisation ». Ces droits sont retirés automatiquement à la fin."]</li>
+            <li>@T["Revenez ici et cliquez sur Continuer."]</li>
+        </ol>
+        <p class="aide">@T.F("Code valable jusqu'à {0}.", d.Expiration.ToLocalTime().ToString("t"))</p>
+        <div class="boutons">
+            <form method="post" asp-page-handler="TerminerAuto"><button type="submit">@T["Continuer"]</button></form>
+            <form method="post" asp-page-handler="AnnulerAuto"><button type="submit" class="secondaire">@T["Annuler"]</button></form>
+        </div>
+    }
+    else
+    {
+        <p>@T["La plateforme crée elle-même son application dans Entra ID : authentification par certificat généré sur ce serveur, rôles Administrateur et Lecteur donnés à deux groupes (vous serez membre du groupe Administrateurs), consentement limité à la connexion."]</p>
+        <form method="post" asp-page-handler="DemarrerAuto" class="formulaire">
+            <div>
+                <label asp-for="AutoNomOrganisation">@T["Nom de l'organisation"]</label>
+                <input asp-for="AutoNomOrganisation" type="text" maxlength="64" autocomplete="off" />
+                <span asp-validation-for="AutoNomOrganisation" class="erreur-champ"></span>
+            </div>
+            <div>
+                <label asp-for="AutoAdresse">@T["Adresse du site pour les utilisateurs"]</label>
+                <input asp-for="AutoAdresse" type="text" maxlength="260" autocomplete="off" placeholder="audit.mondomaine.local" />
+                <div class="aide">@T["Nom DNS que vos collègues utiliseront (sans https://). Facultatif : modifiable ensuite dans Paramètres."]</div>
+                <span asp-validation-for="AutoAdresse" class="erreur-champ"></span>
+            </div>
+            <div class="boutons"><button type="submit">@T["Créer automatiquement dans Entra ID"]</button></div>
+        </form>
+    }
+</div>
+}
+
+<details class="carte" open="@(!ViewData.ModelState.IsValid && ViewData.ModelState.Keys.Any(k => k.StartsWith("Form.")))">
+    <summary><strong>@T["Configuration manuelle"]</strong> @T["(si la connexion par code est bloquée par une stratégie d'accès conditionnel)"]</summary>
+    <ol class="etapes">
+        <li>@T["Portail Entra > Inscriptions d'applications > Nouvelle inscription, comptes de cet annuaire uniquement."]</li>
+        <li>@T["URI de redirection (Web) :"] <code>@Model.UriRedirection</code></li>
+        <li>@T["URL de déconnexion :"] <code>@Model.UriDeconnexion</code></li>
+        <li>@T["Certificats et secrets > nouveau secret client : copiez sa valeur."]</li>
+        <li>@T["Configuration du jeton > revendication de groupe ; Applications d'entreprise > Affectation requise : Oui, puis affectez le groupe autorisé."]</li>
+        <li>@T["Après la première connexion, activez les rôles depuis la section Rôles."]</li>
+    </ol>
+    <form method="post" asp-page-handler="Manuel" class="formulaire" data-confirmer="@(Model.Connecte ? T["Modifier la connexion Microsoft ?"] : null)">
+        <div asp-validation-summary="ModelOnly" class="erreur-champ"></div>
+        <div>
+            <label asp-for="Form.NomOrganisation">@T["Nom de l'organisation"]</label>
+            <input asp-for="Form.NomOrganisation" type="text" maxlength="64" autocomplete="off" />
+            <span asp-validation-for="Form.NomOrganisation" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.TenantId">@T["ID de l'annuaire (locataire)"]</label>
+            <input asp-for="Form.TenantId" type="text" autocomplete="off" />
+            <span asp-validation-for="Form.TenantId" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.ClientId">@T["ID d'application (client)"]</label>
+            <input asp-for="Form.ClientId" type="text" autocomplete="off" />
+            <span asp-validation-for="Form.ClientId" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.ClientSecret">@T["Valeur du secret client"]</label>
+            <input asp-for="Form.ClientSecret" type="password" autocomplete="new-password"
+                   placeholder="@(Model.SecretExistant ? T["Laisser vide pour conserver l'authentification actuelle"] : "")" />
+            <span asp-validation-for="Form.ClientSecret" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.GroupeAutoriseId">@T["ID d'objet du groupe autorisé (recommandé)"]</label>
+            <input asp-for="Form.GroupeAutoriseId" type="text" autocomplete="off" />
+            <span asp-validation-for="Form.GroupeAutoriseId" class="erreur-champ"></span>
+        </div>
+        <div class="boutons"><button type="submit" class="secondaire">@T["Enregistrer la configuration manuelle"]</button></div>
+    </form>
+</details>

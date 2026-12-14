@@ -1,0 +1,48 @@
+@page
+@model ConnexionModel
+@{ ViewData["Title"] = T["Connexion"]; }
+
+<div class="connexion carte">
+  <div class="volet-illustration"><img src="~/images/avatar.png" alt="" width="340" height="349" /></div>
+  <div class="volet-formulaire">
+    <div class="marque-connexion">
+        <img src="~/images/vigiead-96.png" alt="" width="48" height="48" />
+        <div><div class="titre">VigieAD</div><div class="sous">@T["Annuaire et serveurs de fichiers"]</div></div>
+    </div>
+    <h1>@T["Connexion"]</h1>
+    @if (Model.Microsoft)
+    {
+        <form method="post" asp-page-handler="Microsoft">
+            <input type="hidden" name="retour" value="@Model.Retour" />
+            <button type="submit" class="pleine-largeur">@T["Se connecter avec Microsoft"]</button>
+        </form>
+    }
+    else
+    {
+        <p>@T["La connexion Microsoft n'est pas encore configurée : seul le compte Admin de secours, depuis ce serveur, permet d'entrer."]</p>
+    }
+
+    @if (Model.Local)
+    {
+        <h2>@T["Compte Admin de secours"]</h2>
+        @if (Model.Erreur is string e) { <div class="alerte erreur">@T.Libre(e)</div> }
+        <form method="post" asp-page-handler="Secours" class="formulaire">
+            <input type="hidden" name="retour" value="@Model.Retour" />
+            <div>
+                <label asp-for="Identifiant">@T["Identifiant"]</label>
+                <input asp-for="Identifiant" type="text" autocomplete="username" maxlength="64" />
+            </div>
+            <div>
+                <label asp-for="MotDePasse">@T["Mot de passe"]</label>
+                <input asp-for="MotDePasse" type="password" autocomplete="current-password" maxlength="256" />
+            </div>
+            <div class="boutons"><button type="submit" class="@(Model.Microsoft ? "secondaire" : "")">@T["Se connecter"]</button></div>
+        </form>
+    }
+    else if (!Model.Microsoft)
+    {
+        <p class="aide">@T["Ouvrez https://localhost/ dans un navigateur sur le serveur lui-même."]</p>
+    }
+    @if (Model.Microsoft) { <p class="pied-connexion">@T["Connexion sécurisée par Microsoft Entra ID"]</p> }
+  </div>
+</div>

@@ -1,0 +1,113 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.CriticiteOrdinateursModel
+@using AuditPlateforme.Web.Services
+@{ ViewData["Title"] = T["Criticité ordinateurs"]; }
+<partial name="_OngletsCriticite" />
+<p class="sous-titre">@T["Points ajoutés au score selon le système d'exploitation et l'absence de BitLocker, criticité minimale, et OU qui définissent les postes et les serveurs."]</p>
+
+<form method="post">
+    <div asp-validation-summary="ModelOnly" class="alerte erreur"></div>
+    <div class="carte">
+        <h2>@T["Seuils d'ancienneté de la dernière connexion"]</h2>
+        <div class="formulaire">
+            <div>
+                <label for="JoursInactif">@T["Ordinateur « inactif » après (jours sans connexion)"]</label>
+                <input id="JoursInactif" name="JoursInactif" type="number" min="0" value="@Model.JoursInactif" />
+                <div class="aide">@T["0 = aucun seuil : aucun ordinateur n'est classé « inactif »."]</div>
+                @Html.ValidationMessage("JoursInactif", null, new { @class = "erreur-champ" })
+            </div>
+            <div>
+                <label for="JoursObsolete">@T["Ordinateur « obsolète » après (jours sans connexion)"]</label>
+                <input id="JoursObsolete" name="JoursObsolete" type="number" min="0" value="@Model.JoursObsolete" />
+                <div class="aide">@T["0 = aucun seuil : aucun ordinateur n'est classé « obsolète »."]</div>
+                @Html.ValidationMessage("JoursObsolete", null, new { @class = "erreur-champ" })
+            </div>
+            <div>
+                <label for="JoursCritique">@T["Ordinateur « critique » après (jours sans connexion)"]</label>
+                <input id="JoursCritique" name="JoursCritique" type="number" min="0" value="@Model.JoursCritique" />
+                <div class="aide">@T["Un ordinateur activé sans connexion depuis ce délai passe en criticité CRITIQUE, quel que soit son score. Un ordinateur jamais connecté compte depuis sa création. 0 = aucun seuil. S'applique aux postes et aux serveurs."]</div>
+                @Html.ValidationMessage("JoursCritique", null, new { @class = "erreur-champ" })
+            </div>
+        </div>
+    </div>
+    <div class="alerte info">
+        <b>@T["Comment la criticité est calculée"]</b><br />
+        @T["1. Score = points du système + points « sans BitLocker » (si aucune clé) + usage (inactif +20, obsolète +40), plafonné à 100."]<br />
+        @T["2. Le score donne la criticité : CRITIQUE à partir de 60, ÉLEVÉE à partir de 45, MOYENNE à partir de 15, FAIBLE en dessous."]<br />
+        @T["3. La « criticité plancher » d'une règle peut seulement relever ce résultat, jamais le baisser. Pour baisser une criticité, réduisez les points."]<br />
+        @T["La colonne « Résultat » montre la criticité obtenue pour un ordinateur actif, avec et sans clé BitLocker, et se met à jour pendant la saisie. « Obsolète » compte le système dans les indicateurs « systèmes obsolètes »."]
+    </div>
+    @foreach (var (serveur, titre, champOu, idOu, libOu) in new[] { (false, "Ordinateurs (postes de travail)", "OusPostes", "ous-Poste", "OU des postes de travail"), (true, "Serveurs", "OusServeurs", "ous-Serveur", "OU des serveurs") })
+    {
+        <div class="carte">
+            <h2>@T[titre]</h2>
+            <table class="compact regles">
+                <thead><tr><th>@T["Système"]</th><th>@T["Obsolète"]</th><th>@T["Points ajoutés au score"]</th><th title="@T["Relève la criticité si le score donne moins ; ne la baisse jamais."]">@T["Criticité plancher"]</th><th>@T["Résultat (ordinateur actif)"]</th></tr></thead>
+                <tbody>
+                @for (var i = 0; i < Model.Regles.Count; i++)
+                {
+                    var d = CriticiteOrdinateursModel.Definition(Model.Regles[i].Cle);
+                    if (d.Serveur != serveur) continue;
+                    <tr data-regle="@(d.BitLocker ? "bitlocker" : "systeme")">
+                        <td>@T[d.Libelle]<input type="hidden" name="Regles[@i].Cle" value="@d.Cle" /></td>
+                        <td>@if (!d.BitLocker) { <input type="checkbox" name="Regles[@i].Obsolete" value="true" checked="@Model.Regles[i].Obsolete" aria-label="@T["Obsolète"]" /> } else { <span class="aide">–</span> }</td>
+                        <td><input type="number" name="Regles[@i].Points" value="@Model.Regles[i].Points" min="0" max="100" class="nombre-court" aria-label="@T["Points ajoutés au score"]" /></td>
+                        <td>
+                            <select name="Regles[@i].CriticiteMin" aria-label="@T["Criticité plancher"]">
+                                @foreach (var c in CatalogueSystemes.CriticitesMin)
+                                { <option value="@c" selected="@(Model.Regles[i].CriticiteMin == c)">@(c == "" ? T["Aucune"] : T[c])</option> }
+                            </select>
+                        </td>
+                        <td class="resultat-regle">@if (!d.BitLocker)
+                        {
+                            var bl = Model.Regles.First(x => CriticiteOrdinateursModel.Definition(x.Cle) is { BitLocker: true } db && db.Serveur == serveur);
+                            var avec = AuditPlateforme.Web.Services.Audit.Regles.EvaluerOrdinateur(true, "Actif", true, Model.Regles[i], bl);
+                            var sans = AuditPlateforme.Web.Services.Audit.Regles.EvaluerOrdinateur(true, "Actif", false, Model.Regles[i], bl);
+                            <span class="r-avec">@T["avec clé"] : <b>@avec.Score</b> → <span class="badge crit-@avec.Criticite">@T[avec.Criticite]</span></span><br />
+                            <span class="r-sans">@T["sans clé"] : <b>@sans.Score</b> → <span class="badge crit-@sans.Criticite">@T[sans.Criticite]</span></span>
+                        }</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            <div class="ou-ordinateurs">
+                <label for="@idOu">@T[libOu]</label>
+                <textarea id="@idOu" name="@champOu" rows="4" spellcheck="false" wrap="off">@(serveur ? Model.OusServeurs : Model.OusPostes)</textarea>
+                <div class="aide">@T["Un nom distinctif par ligne (sous-OU incluses). Les ordinateurs hors des OU renseignées sont classés d'après leur système."]</div>
+                @Html.ValidationMessage(champOu, null, new { @class = "erreur-champ" })
+            </div>
+        </div>
+    }
+    <div class="boutons"><button type="submit">@T["Enregistrer"]</button></div>
+</form>
+
+<div class="carte espace-haut">
+    <h2>@T["OU relevées lors du dernier audit"]</h2>
+    @if (!Model.InventaireDisponible)
+    {
+        <p>@T["Aucun inventaire pour l'instant : il est relevé à chaque audit des domaines (ordinateurs cochés). Lancez un audit depuis la page Audits ou attendez l'audit planifié."]</p>
+    }
+    else
+    {
+        <p class="aide">@T["Les boutons ajoutent l'OU à la liste correspondante ci-dessus ; pensez à enregistrer."]</p>
+        <table class="compact tri-local">
+            <thead><tr><th data-tri="texte">@T["Domaine"]</th><th data-tri="texte">@T["Emplacement"]</th><th data-tri="nombre">@T["Activés"]</th><th data-tri="nombre">@T["Total"]</th><th data-tri="texte">@T["Type actuel"]</th><th>@T["Ajouter à"]</th></tr></thead>
+            <tbody>
+            @foreach (var o in Model.OusObservees)
+            {
+                <tr>
+                    <td>@o.Domaine</td>
+                    <td data-valeur="@string.Join(",", o.Ou.Split(',').Reverse())"><code>@o.Ou</code></td>
+                    <td>@o.Actifs</td>
+                    <td>@o.Total</td>
+                    <td>@if (o.Serveur is null) { <span class="badge type-aucun">@T["D'après le système"]</span> } else { <span class="badge @(o.Serveur == true ? "type-Service" : "type-Utilisateur")">@T[o.Serveur == true ? "Serveurs" : "Postes"]</span> }</td>
+                    <td class="actions-ou">
+                        <button type="button" class="secondaire petit" data-ajouter-ou="@o.Ou" data-cible="ous-Poste">@T["Postes"]</button>
+                        <button type="button" class="secondaire petit" data-ajouter-ou="@o.Ou" data-cible="ous-Serveur">@T["Serveurs"]</button>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>

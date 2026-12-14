@@ -1,0 +1,35 @@
+@page
+@model SetupModel
+@{ ViewData["Title"] = T["Premier lancement"]; }
+
+<div class="centre carte">
+@if (Model.Termine)
+{
+    <h1>@T["Mot de passe enregistré"]</h1>
+    <p>@T["La plateforme redémarre. Patientez quelques secondes, puis connectez-vous avec l'identifiant Admin et ce mot de passe."]</p>
+    <p>@T["Ensuite, menu Configuration > Paramètres, section Connexion Microsoft, pour permettre à vos collègues de se connecter avec leur compte Microsoft."]</p>
+    <a class="bouton" href="/Connexion">@T["Se connecter"]</a>
+}
+else
+{
+    <h1>@T[Model.Reinitialisation ? "Réinitialiser le mot de passe Admin" : "Premier lancement"]</h1>
+    <p>@T["Définissez le mot de passe du compte de secours « Admin ». Il sert à la première configuration, puis en secours si la connexion Microsoft ne fonctionne plus. Il n'est utilisable que depuis ce serveur."]</p>
+    <form method="post" class="formulaire">
+        <div>
+            <label>@T["Identifiant"]</label>
+            <input type="text" value="Admin" readonly autocomplete="username" />
+        </div>
+        <div>
+            <label asp-for="MotDePasse">@T["Mot de passe"]</label>
+            <input asp-for="MotDePasse" type="password" autocomplete="new-password" minlength="14" maxlength="256" required />
+            <div class="aide">@T["14 caractères au moins. Une phrase de passe est idéale. Conservez-la dans votre coffre de mots de passe."]</div>
+            <span asp-validation-for="MotDePasse" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Confirmation">@T["Confirmation"]</label>
+            <input asp-for="Confirmation" type="password" autocomplete="new-password" maxlength="256" required />
+        </div>
+        <div class="boutons"><button type="submit">@T["Enregistrer"]</button></div>
+    </form>
+}
+</div>

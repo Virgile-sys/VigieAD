@@ -1,0 +1,173 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.MessagerieModel
+@using AuditPlateforme.Web.Data
+@{ ViewData["Title"] = T["Messagerie"]; var c = Model.Config; var m365 = Model.Form.Mode == ModesEnvoi.Microsoft365; }
+<h1>@T["Messagerie"]</h1>
+<p class="sous-titre">@T["Qui envoie les rapports, qui les reçoit et à quelle fréquence."]</p>
+
+<div class="carte">
+    <h2>@T["État"]</h2>
+    @if (c.DernierTestLe is { } v)
+    {
+        <p><span class="badge ok">@T["Test réussi"]</span> @T.F("le {0} vers {1} ({2}).", v.ToLocalTime().ToString("g"), c.DernierTestAdresse, c.DernierTestVia)</p>
+    }
+    else
+    {
+        <p><span class="badge echec">@T["Non testé"]</span> @T["Envoyez un mail de test (section 3)."]</p>
+    }
+    @if (c.DernierRapportLe is { } r)
+    {
+        <p><span class="badge @(c.DernierRapportReussi ? "ok" : "echec")">@T["Dernier envoi des rapports"]</span> @r.ToLocalTime().ToString("g") : @T.Libre(c.DernierRapportResultat ?? "")</p>
+    }
+    <p>@T[c.Active ? "Envois activés." : "Envois désactivés."] @T.F("{0} destinataire(s).", c.Abonnes.Count)</p>
+    <form method="post" asp-page-handler="Activer">
+        @if (c.Active)
+        {
+            <button type="submit" name="activer" value="false" class="secondaire">@T["Désactiver l'envoi des rapports"]</button>
+        }
+        else
+        {
+            <button type="submit" name="activer" value="true">@T["Activer l'envoi des rapports"]</button>
+            <span class="aide">@T["Nécessite un compte d'envoi (1) et au moins un destinataire (2)."]</span>
+        }
+    </form>
+    <form method="post" asp-page-handler="JoindreParc" style="margin-top:12px">
+        <p>@T[c.JoindreParc ? "Le parc informatique (page HTML avec son CSV) est joint aux rapports." : "Le parc informatique n'est pas joint aux rapports."]
+        @if (c.JoindreParc) { <button type="submit" name="joindre" value="false" class="secondaire petit">@T["Ne plus le joindre"]</button> }
+        else { <button type="submit" name="joindre" value="true" class="secondaire petit">@T["Joindre le parc aux rapports"]</button> }</p>
+        <p class="aide">@T["La pièce jointe contient l'inventaire interne (noms des ordinateurs, systèmes, état BitLocker) : réservez ces rapports aux équipes autorisées."]</p>
+    </form>
+    <form method="post" asp-page-handler="JoindreUtilisateurs" style="margin-top:12px">
+        <p>@T[c.JoindreUtilisateurs ? "La liste des utilisateurs (page HTML avec son CSV) est jointe aux rapports." : "La liste des utilisateurs n'est pas jointe aux rapports."]
+        @if (c.JoindreUtilisateurs) { <button type="submit" name="joindre" value="false" class="secondaire petit">@T["Ne plus la joindre"]</button> }
+        else { <button type="submit" name="joindre" value="true" class="secondaire petit">@T["Joindre les utilisateurs aux rapports"]</button> }</p>
+        <p class="aide">@T["Cette pièce jointe est plus sensible : elle désigne les comptes à privilèges, dormants ou sans expiration de mot de passe, soit une liste de cibles pour un attaquant. Ne l'activez que si les destinataires sont tous des administrateurs habilités, et jamais vers une adresse externe."]</p>
+    </form>
+</div>
+
+<div class="carte">
+    <h2>@T["1. Compte d'envoi"]</h2>
+    <form method="post" asp-page-handler="Enregistrer" class="formulaire">
+        <div>
+            <label>@T["Méthode d'envoi"]</label>
+            <label class="case"><input type="radio" asp-for="Form.Mode" value="@ModesEnvoi.Microsoft365" /> @T["Microsoft 365 (recommandé) : aucun mot de passe, droit limité à une seule boîte"]</label>
+            <label class="case"><input type="radio" asp-for="Form.Mode" value="@ModesEnvoi.Smtp" /> @T["Serveur SMTP (relais interne ou autre fournisseur)"]</label>
+            @if (!Model.CertificatDisponible)
+            {
+                <div class="aide">@T["Le mode Microsoft 365 n'est disponible qu'après l'inscription automatique de l'application dans Entra ID."]</div>
+            }
+            <span asp-validation-for="Form.Mode" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.Expediteur">@T["Adresse qui envoie les mails"]</label>
+            <input asp-for="Form.Expediteur" type="text" maxlength="254" />
+            <div class="aide">@T["Conseil : une boîte partagée dédiée (ex. audit@votre-domaine), sans licence ni connexion interactive."]</div>
+            <span asp-validation-for="Form.Expediteur" class="erreur-champ"></span>
+        </div>
+        <details open="@(!m365)">
+            <summary>@T["Réglages SMTP (mode SMTP uniquement)"]</summary>
+            <div>
+                <label asp-for="Form.ServeurSmtp">@T["Serveur SMTP"]</label>
+                <input asp-for="Form.ServeurSmtp" type="text" maxlength="253" />
+                <span asp-validation-for="Form.ServeurSmtp" class="erreur-champ"></span>
+            </div>
+            <div>
+                <label asp-for="Form.Port">@T["Port"]</label>
+                <input asp-for="Form.Port" type="number" min="1" max="65535" />
+                <div class="aide">@T["587 (STARTTLS) ou 465 (TLS). Le chiffrement est toujours exigé."]</div>
+                <span asp-validation-for="Form.Port" class="erreur-champ"></span>
+            </div>
+            <div>
+                <label asp-for="Form.Identifiant">@T["Identifiant de connexion"]</label>
+                <input asp-for="Form.Identifiant" type="text" maxlength="320" autocomplete="off" />
+                <div class="aide">@T["Laisser vide si le relais n'exige pas d'authentification."]</div>
+                <span asp-validation-for="Form.Identifiant" class="erreur-champ"></span>
+            </div>
+            <div>
+                <label asp-for="Form.MotDePasse">@T["Mot de passe"]</label>
+                <input asp-for="Form.MotDePasse" type="password" autocomplete="new-password" maxlength="256"
+                       placeholder="@(Model.MotDePasseExistant ? T["Laisser vide pour conserver le mot de passe actuel"] : "")" />
+                <span asp-validation-for="Form.MotDePasse" class="erreur-champ"></span>
+            </div>
+        </details>
+        <div class="boutons"><button type="submit">@T["Enregistrer le compte d'envoi"]</button></div>
+    </form>
+    @if (!m365)
+    {
+        <form method="post" asp-page-handler="Revocation" style="margin-top:16px">
+            <p>@T[c.RevocationTolerante ? "Révocation du certificat SMTP : tolérée si le serveur de révocation (CRL/OCSP) est injoignable." : "Révocation du certificat SMTP : vérification stricte."]
+            @if (c.RevocationTolerante) { <button type="submit" name="tolerer" value="false" class="secondaire petit">@T["Revenir à la vérification stricte"]</button> }
+            else { <button type="submit" name="tolerer" value="true" class="secondaire petit">@T["Tolérer une révocation injoignable"]</button> }</p>
+            <p class="aide">@T["À utiliser seulement si le serveur n'a pas accès en HTTP aux listes de révocation (erreur « serveur de révocation déconnecté »). Le nom, la chaîne de certification et la date restent vérifiés, et un certificat révoqué reste refusé. Solution préférée : ouvrir le port 80 vers les CRL/OCSP de l'autorité du certificat."]</p>
+        </form>
+    }
+</div>
+
+@if (Model.CommandesExchange is not null)
+{
+    <div class="carte">
+        <h2>@T.F("Autoriser l'envoi depuis {0} (une seule fois)", c.Expediteur)</h2>
+        <p class="aide">@T["Pour des raisons de sécurité, la plateforme n'a pas le droit d'envoyer « au nom de n'importe qui ». Ce droit se donne dans Exchange Online, limité à cette seule boîte."]
+            @T["Copiez ces commandes dans une fenêtre PowerShell (administrateur Exchange). Ne donnez pas la permission « Mail.Send » dans Entra ID : elle s'appliquerait à toutes les boîtes."]</p>
+        <pre class="code bloc">@Model.CommandesExchange</pre>
+        <p class="aide">@T["La prise en compte peut demander jusqu'à 2 heures. Ensuite, utilisez le test ci-dessous."]</p>
+    </div>
+}
+
+<div class="carte">
+    <h2>@T["2. Destinataires et fréquence"]</h2>
+    @if (c.Abonnes.Count == 0)
+    {
+        <p class="aide">@T["Aucun destinataire pour le moment."]</p>
+    }
+    else
+    {
+        <table>
+            <thead><tr><th>@T["Adresse"]</th><th>@T["Fréquence"]</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var a in c.Abonnes)
+            {
+                <tr>
+                    <td>@a.Adresse</td>
+                    <td>@T[Frequences.Libelle(a.Frequence)]</td>
+                    <td>
+                        <form method="post" asp-page-handler="Supprimer" data-confirmer="@T.F("Retirer {0} ?", a.Adresse)">
+                            <input type="hidden" name="AdresseCible" value="@a.Adresse" />
+                            <button type="submit" class="secondaire">@T["Retirer"]</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+    <form method="post" asp-page-handler="Ajouter" class="formulaire">
+        <div>
+            <label asp-for="NouvelleAdresse">@T["Adresse"]</label>
+            <input asp-for="NouvelleAdresse" type="text" maxlength="254" />
+        </div>
+        <div>
+            <label asp-for="NouvelleFrequence">@T["Fréquence"]</label>
+            <select asp-for="NouvelleFrequence">
+                @foreach (var f in Frequences.Toutes) { <option value="@f.Code">@T[f.Libelle]</option> }
+            </select>
+            <div class="aide">@T["Pour changer la fréquence d'une adresse déjà présente, ajoutez-la à nouveau avec la nouvelle fréquence."]</div>
+        </div>
+        <div class="boutons"><button type="submit">@T["Enregistrer le destinataire"]</button></div>
+    </form>
+</div>
+
+<div class="carte">
+    <h2>@T["3. Tester l'envoi"]</h2>
+    <form method="post" asp-page-handler="EnvoyerTest" class="formulaire">
+        <div>
+            <label asp-for="AdresseTest">@T["Envoyer un mail de test à"]</label>
+            <input asp-for="AdresseTest" type="text" maxlength="254" />
+        </div>
+        <div class="boutons"><button type="submit" class="secondaire">@T["Envoyer le test"]</button></div>
+    </form>
+    <form method="post" asp-page-handler="EnvoyerRapport" style="margin-top:16px">
+        <p class="aide">@T["Envoie tout de suite le rapport du dernier audit à tous les destinataires, quelle que soit leur fréquence, avec les pièces jointes choisies : c'est exactement le mail envoyé chaque jour après l'audit."]</p>
+        <div class="boutons"><button type="submit" class="secondaire">@T["Envoyer le rapport maintenant"]</button></div>
+    </form>
+</div>

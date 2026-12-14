@@ -1,0 +1,62 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.ComptesModel
+@{ ViewData["Title"] = T["Comptes d'audit"]; }
+<h1>@T["Comptes d'audit"]</h1>
+<p class="sous-titre">@T["Comptes utilisés pour interroger les domaines et les serveurs de fichiers. Les mots de passe sont chiffrés et ne sont jamais réaffichés."]</p>
+
+<div class="carte">
+    @if (Model.Comptes.Count == 0) { <p class="vide">@T["Aucun compte. Créez au moins un compte pour pouvoir ajouter des domaines et des serveurs."]</p> }
+    else
+    {
+        <table>
+            <thead><tr><th>@T["Libellé"]</th><th>@T["Identifiant"]</th><th>@T["Description"]</th><th>@T["Modifié le"]</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var c in Model.Comptes)
+            {
+                <tr>
+                    <td>@c.Libelle</td><td><code>@c.Identifiant</code></td><td>@c.Description</td>
+                    <td>@c.ModifieLe.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    <td class="actions">
+                        <a class="bouton secondaire petit" asp-route-id="@c.Id">@T["Modifier"]</a>
+                        <form method="post" asp-page-handler="Supprimer" asp-route-id="@c.Id" data-confirmer="@T.F("Supprimer le compte « {0} » ?", c.Libelle)">
+                            <button type="submit" class="danger">@T["Supprimer"]</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>
+
+<div class="carte">
+    <h2>@(Model.Edition ? "Modifier le compte" : "Ajouter un compte")</h2>
+    <form method="post" asp-page-handler="Enregistrer" class="formulaire">
+        <input type="hidden" asp-for="Form.Id" />
+        <div>
+            <label asp-for="Form.Libelle">@T["Libellé"]</label>
+            <input asp-for="Form.Libelle" type="text" maxlength="64" placeholder="@T["ex. Lecture AD - CONTOSO"]" />
+            <span asp-validation-for="Form.Libelle" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.Identifiant">@T["Identifiant"]</label>
+            <input asp-for="Form.Identifiant" type="text" maxlength="320" autocomplete="off" placeholder="DOMAINE\svc-audit" />
+            <span asp-validation-for="Form.Identifiant" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.MotDePasse">@T["Mot de passe"]</label>
+            <input asp-for="Form.MotDePasse" type="password" autocomplete="new-password" maxlength="256"
+                   placeholder="@(Model.Edition ? T["Laisser vide pour conserver le mot de passe actuel"] : "")" />
+            <span asp-validation-for="Form.MotDePasse" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.Description">@T["Description (facultatif)"]</label>
+            <input asp-for="Form.Description" type="text" maxlength="200" />
+            <span asp-validation-for="Form.Description" class="erreur-champ"></span>
+        </div>
+        <div class="boutons">
+            <button type="submit">@T["Enregistrer"]</button>
+            @if (Model.Edition) { <a class="bouton secondaire" asp-page="/Configuration/Comptes">@T["Annuler"]</a> }
+        </div>
+    </form>
+</div>

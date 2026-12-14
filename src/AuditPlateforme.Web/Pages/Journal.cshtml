@@ -1,0 +1,20 @@
+@page
+@model JournalModel
+@{ ViewData["Title"] = T["Journal"]; }
+<h1>@T["Journal des actions"]</h1>
+<p class="sous-titre">@T["Les 500 dernières actions effectuées sur la plateforme."]</p>
+<div class="carte">
+    @if (Model.Evenements.Count == 0) { <p class="vide">@T["Aucun événement."]</p> }
+    else
+    {
+        <table>
+            <thead><tr><th>@T["Date"]</th><th>@T["Utilisateur"]</th><th>@T["Adresse IP"]</th><th>@T["Action"]</th><th>@T["Détail"]</th></tr></thead>
+            <tbody>
+            @foreach (var e in Model.Evenements)
+            {
+                <tr><td>@e.Date.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</td><td>@e.Utilisateur</td><td>@e.AdresseIp</td><td>@T[e.Action]</td><td>@e.Detail</td></tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>

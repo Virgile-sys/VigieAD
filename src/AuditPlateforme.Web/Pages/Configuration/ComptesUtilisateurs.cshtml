@@ -1,0 +1,108 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.ComptesUtilisateursModel
+@using AuditPlateforme.Web.Services
+@{ ViewData["Title"] = T["Criticité utilisateurs"]; }
+<partial name="_OngletsCriticite" />
+<p class="sous-titre">@T["Seuils de criticité des comptes et unités d'organisation (OU) qui définissent le type de chaque compte : administrateur, service ou utilisateur."]</p>
+
+<form method="post">
+    <div asp-validation-summary="ModelOnly" class="alerte erreur"></div>
+    <div class="carte">
+        <h2>@T["Seuils d'ancienneté de la dernière connexion"]</h2>
+        <div class="formulaire">
+            <div>
+                <label asp-for="Form.JoursInactif">@T["Compte « inactif » après (jours sans connexion)"]</label>
+                <input asp-for="Form.JoursInactif" type="number" min="0" />
+                <div class="aide">@T["0 = aucun seuil : aucun compte n'est classé « inactif »."]</div>
+                <span asp-validation-for="Form.JoursInactif" class="erreur-champ"></span>
+            </div>
+            <div>
+                <label asp-for="Form.JoursObsolete">@T["Compte « obsolète » après (jours sans connexion)"]</label>
+                <input asp-for="Form.JoursObsolete" type="number" min="0" />
+                <div class="aide">@T["0 = aucun seuil : aucun compte n'est classé « obsolète »."]</div>
+                <span asp-validation-for="Form.JoursObsolete" class="erreur-champ"></span>
+            </div>
+            <div>
+                <label asp-for="Form.JoursCritique">@T["Compte « critique » après (jours sans connexion)"]</label>
+                <input asp-for="Form.JoursCritique" type="number" min="0" />
+                <div class="aide">@T["Un compte activé sans connexion depuis ce délai passe en criticité CRITIQUE, quel que soit son score. Un compte jamais utilisé compte depuis sa création. 0 = aucun seuil."]</div>
+                <span asp-validation-for="Form.JoursCritique" class="erreur-champ"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="carte">
+        <h2>@T["Mots de passe"]</h2>
+        <label class="case"><input asp-for="Form.IgnorerMdpNExpireJamais" type="checkbox" /> @T["« Mot de passe n'expire jamais » ne crée pas d'anomalie pour les comptes de service"]</label>
+        <div class="aide">@T["Par défaut, ce réglage ajoute 15 points au score. Cochez pour ne plus le compter sur les comptes situés dans les OU des comptes de service (ci-dessous), dont le mot de passe est souvent fixe par nécessité. Il reste compté pour les administrateurs, les utilisateurs et les comptes non classés. Le réglage reste visible dans la liste des utilisateurs, et un mot de passe non changé depuis plus d'un an reste signalé : utilisez un mot de passe long et aléatoire, ou mieux un compte de service géré (gMSA)."]</div>
+        <div class="option-dependante" data-depend="Form_IgnorerMdpNExpireJamais">
+            <p class="avertissement">⚠ @T["Avertissement : un mot de passe de compte de service ancien est la cible type du Kerberoasting (craquage hors ligne). N'activez cette option que si ces mots de passe sont longs (25 caractères ou plus) et aléatoires, et prévoyez de migrer vers des comptes de service gérés (gMSA)."]</p>
+            <label class="case"><input asp-for="Form.IgnorerAgeMdpServices" type="checkbox" /> @T["Ignorer les anomalies si le mot de passe a plus de 365 jours pour les comptes de service"]</label>
+            <div class="aide">@T["Ne s'applique qu'aux comptes des OU de service qui ne sont pas à privilèges (AdminCount) : un compte de service à privilèges reste toujours signalé. Un mot de passe jamais défini reste signalé. Sans effet si l'option précédente est décochée."]</div>
+        </div>
+    </div>
+
+    <div class="carte">
+        <h2>@T["Unités d'organisation"]</h2>
+        <p class="aide">@T["Un nom distinctif par ligne, par exemple OU=Admins,DC=contoso,DC=local. Une OU couvre ses sous-OU ; si plusieurs correspondent, la plus précise l'emporte. Les comptes situés ailleurs sont « non classés »."]</p>
+        <div class="trois-colonnes">
+            <div>
+                <label asp-for="Form.OusAdministrateurs">@T["OU des comptes administrateurs"]</label>
+                <textarea asp-for="Form.OusAdministrateurs" id="ous-Administrateur" rows="6" spellcheck="false" wrap="off"></textarea>
+                <div class="aide">@T["Un compte à privilèges (AdminCount) situé hors de ces OU reçoit +15 au score."]</div>
+                <span asp-validation-for="Form.OusAdministrateurs" class="erreur-champ"></span>
+            </div>
+            <div>
+                <label asp-for="Form.OusServices">@T["OU des comptes de service"]</label>
+                <textarea asp-for="Form.OusServices" id="ous-Service" rows="6" spellcheck="false" wrap="off"></textarea>
+                <span asp-validation-for="Form.OusServices" class="erreur-champ"></span>
+            </div>
+            <div>
+                <label asp-for="Form.OusUtilisateurs">@T["OU des comptes utilisateurs"]</label>
+                <textarea asp-for="Form.OusUtilisateurs" id="ous-Utilisateur" rows="6" spellcheck="false" wrap="off"></textarea>
+                <span asp-validation-for="Form.OusUtilisateurs" class="erreur-champ"></span>
+            </div>
+        </div>
+        <div class="boutons"><button type="submit">@T["Enregistrer"]</button></div>
+    </div>
+</form>
+
+<div class="carte">
+    <h2>@T["OU relevées lors du dernier audit"]</h2>
+    @if (!Model.ComptesDisponibles)
+    {
+        <p>@T["Aucun compte pour l'instant : la liste est relevée à chaque audit des domaines (comptes cochés). Lancez un audit depuis la page Audits ou attendez l'audit planifié."]</p>
+    }
+    else
+    {
+        <p>
+            @foreach (var t in ClassementComptes.Types.Append(""))
+            {
+                <span class="badge type-@(t == "" ? "aucun" : t)">@T[ClassementComptes.Libelle(t)] : @(Model.ParType.GetValueOrDefault(t))</span>
+            }
+            <span class="aide">@T["comptes activés, d'après les OU enregistrées"]</span>
+        </p>
+        <p class="aide">@T["Les boutons ajoutent l'OU à la liste correspondante ci-dessus ; pensez à enregistrer."]</p>
+        <table class="compact tri-local">
+            <thead><tr><th data-tri="texte">@T["Domaine"]</th><th data-tri="texte">@T["Emplacement"]</th><th data-tri="nombre">@T["Activés"]</th><th data-tri="nombre">@T["Total"]</th><th data-tri="texte">@T["Type actuel"]</th><th>@T["Ajouter à"]</th></tr></thead>
+            <tbody>
+            @foreach (var o in Model.OusObservees)
+            {
+                <tr>
+                    <td>@o.Domaine</td>
+                    <td data-valeur="@string.Join(",", o.Ou.Split(',').Reverse())"><code>@o.Ou</code></td>
+                    <td>@o.Actifs</td>
+                    <td>@o.Total</td>
+                    <td><span class="badge type-@(o.Type == "" ? "aucun" : o.Type)">@T[ClassementComptes.Libelle(o.Type)]</span></td>
+                    <td class="actions-ou">
+                        @foreach (var t in ClassementComptes.Types)
+                        {
+                            <button type="button" class="secondaire petit" data-ajouter-ou="@o.Ou" data-cible="ous-@t">@T[ClassementComptes.Libelle(t)]</button>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>
