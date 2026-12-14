@@ -43,10 +43,11 @@ Il s'adresse aux administrateurs systèmes des petites et moyennes structures qu
 - Postes inactifs (aucune connexion récente), avec des seuils réglables
 
 **Serveurs de fichiers (NTFS)**
-- Dossiers ouverts à « Tout le monde » ou aux « Utilisateurs authentifiés » en modification ou en contrôle total
-- Groupes larges comme « Domain Users » avec des droits excessifs
 - Droits explicites accordés à des utilisateurs plutôt qu'à des groupes
+- Droits accordés à des comptes ordinateurs
+- Droits accordés à des comptes d'un autre domaine, non approuvé
 - SID orphelins (comptes supprimés encore présents dans les ACL)
+- Analyse depuis la plateforme ou par un agent local léger, déployé sur le serveur de fichiers avec un script à usage unique
 
 Chaque règle et chaque seuil se règlent depuis l'interface.
 

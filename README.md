@@ -12,7 +12,7 @@
 
 **English** · [Français](README.fr.md)
 
-![VigieAD dashboard](docs/captures/01b-tableau-de-bord-haut.png)
+![VigieAD dashboard](docs/captures/en/01b-tableau-de-bord-haut.png)
 
 </div>
 
@@ -43,10 +43,11 @@ It is built for system administrators of small and mid-sized organisations who w
 - Stale computers (no recent logon), with configurable thresholds
 
 **File servers (NTFS)**
-- Folders open to Everyone or Authenticated Users with write or full control
-- Broad groups such as Domain Users with excessive rights
 - Explicit permissions granted to individual users instead of groups
+- Permissions granted to computer accounts
+- Permissions granted to accounts from another, non-approved domain
 - Orphaned SIDs (deleted accounts still present in ACLs)
+- Scans run from the platform or through a lightweight local agent, deployed on the file server with a one-time script
 
 Every rule and threshold can be tuned from the interface.
 
@@ -57,13 +58,13 @@ Every rule and threshold can be tuned from the interface.
 | | |
 |---|---|
 | **Anomalies**: every finding with its criticality and reasons | **Computers**: OS, BitLocker, last logon |
-| ![Anomalies](docs/captures/02-anomalies.png) | ![Computers](docs/captures/03-parc.png) |
+| ![Anomalies](docs/captures/en/02-anomalies.png) | ![Computers](docs/captures/en/03-parc.png) |
 | **Users**: dormant, privileged, non-expiring passwords | **File servers**: risky NTFS permissions |
-| ![Users](docs/captures/04-utilisateurs.png) | ![NTFS permissions](docs/captures/05-ntfs.png) |
+| ![Users](docs/captures/en/04-utilisateurs.png) | ![NTFS permissions](docs/captures/en/05-ntfs.png) |
 | **Criticality**: fully adjustable scoring rules | **Audits**: automatic audit every night |
-| ![Criticality](docs/captures/06-criticites.png) | ![Audits](docs/captures/07-audits.png) |
+| ![Criticality](docs/captures/en/06-criticites.png) | ![Audits](docs/captures/en/07-audits.png) |
 
-[See the full dashboard](docs/captures/01-tableau-de-bord.png)
+[See the full dashboard](docs/captures/en/01-tableau-de-bord.png)
 
 ## More features
 
