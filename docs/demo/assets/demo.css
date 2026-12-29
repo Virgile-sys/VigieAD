@@ -1,0 +1,30 @@
+/* Éléments propres à la démo : ils ne font pas partie de l'application. */
+[hidden] { display: none !important; }
+#demo-barre { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 7px 20px; background: #1f2937; color: #fff; font-size: 13px; line-height: 1.4; }
+#demo-barre .demo-actions { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+#demo-barre button { margin: 0; padding: 4px 12px; border: 0; border-radius: 4px; background: #fff; color: #1f2937; font: inherit; font-weight: 600; cursor: pointer; }
+#demo-barre a { color: #fff; }
+#demo-barre button:focus-visible, #demo-barre a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#demo-note { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 90; width: max-content; max-width: min(620px, calc(100vw - 32px)); box-sizing: border-box; padding: 12px 18px; border-radius: 6px; background: #1f2937; color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.25); overflow-wrap: anywhere; }
+#demo-visite { position: fixed; right: 20px; bottom: 20px; z-index: 60; width: min(360px, calc(100vw - 32px)); box-sizing: border-box; padding: 16px 18px; border-radius: 8px; background: #fff; border: 1px solid #1f2937; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+#demo-visite h2 { margin: 2px 0 6px; font-size: 16px; }
+#demo-visite p { margin: 0 0 10px; }
+#demo-visite .demo-etape { margin: 0; color: #4b5563; font-size: 12px; }
+#demo-visite .demo-boutons { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+#demo-visite .demo-boutons button { margin: 0; }
+#demo-visite .demo-boutons .lien { margin-right: auto; color: #1d4ed8; }
+.demo-cible { outline: 3px solid #f59e0b; outline-offset: 6px; border-radius: 4px; }
+#demo-fenetre { position: fixed; inset: 0; z-index: 80; display: flex; padding: 24px; box-sizing: border-box; background: rgba(17,24,39,.6); }
+#demo-fenetre > div { display: flex; flex-direction: column; width: 100%; max-width: 1280px; margin: auto; height: 100%; background: #fff; border-radius: 8px; overflow: hidden; }
+#demo-fenetre header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 18px; border-bottom: 1px solid #d1d5db; }
+#demo-fenetre h2 { margin: 0; font-size: 16px; }
+#demo-fenetre .demo-aide { flex: 1 1 260px; margin: 0; color: #4b5563; }
+#demo-fenetre button, #demo-fenetre .demo-telecharger { margin: 0; }
+#demo-fenetre .demo-corps { flex: 1; min-height: 0; overflow: auto; }
+#demo-fenetre iframe { display: block; width: 100%; height: 100%; border: 0; }
+#demo-fenetre table { margin: 0; white-space: nowrap; }
+@media (max-width: 640px) {
+  #demo-fenetre { padding: 0; } #demo-fenetre > div { border-radius: 0; }
+  #demo-visite { right: 16px; bottom: 12px; }
+  #demo-barre { padding: 7px 12px; } #demo-barre .demo-actions { margin-left: 0; }
+}

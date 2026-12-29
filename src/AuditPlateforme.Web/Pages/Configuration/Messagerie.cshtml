@@ -1,0 +1,258 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.MessagerieModel
+@using AuditPlateforme.Web.Data
+@{ ViewData["Title"] = T["Messagerie"]; var c = Model.Config; var m365 = Model.Form.Mode == ModesEnvoi.Microsoft365; }
+<h1>@T["Messagerie"]</h1>
+<p class="sous-titre">@T["Qui envoie les rapports, qui les reçoit et à quelle fréquence."]</p>
+
+<div class="carte">
+    <h2>@T["État"]</h2>
+    @if (c.DernierTestLe is { } v)
+    {
+        <p><span class="badge ok">@T["Test réussi"]</span> @T.F("le {0} vers {1} ({2}).", v.ToLocalTime().ToString("g"), c.DernierTestAdresse, c.DernierTestVia)</p>
+    }
+    else
+    {
+        <p><span class="badge echec">@T["Non testé"]</span> @T["Envoyez un mail de test (section 3)."]</p>
+    }
+    @if (c.DernierRapportLe is { } r)
+    {
+        <p><span class="badge @(c.DernierRapportReussi ? "ok" : "echec")">@T["Dernier envoi des rapports"]</span> @r.ToLocalTime().ToString("g") : @T.Libre(c.DernierRapportResultat ?? "")</p>
+    }
+    <p>@T[c.Active ? "Envois activés." : "Envois désactivés."] @T.F("{0} destinataire(s).", c.Abonnes.Count)</p>
+    <form method="post" asp-page-handler="Activer">
+        @if (c.Active)
+        {
+            <button type="submit" name="activer" value="false" class="secondaire">@T["Désactiver l'envoi des rapports"]</button>
+        }
+        else
+        {
+            <button type="submit" name="activer" value="true">@T["Activer l'envoi des rapports"]</button>
+            <span class="aide">@T["Nécessite un compte d'envoi (1) et au moins un destinataire (2)."]</span>
+        }
+    </form>
+</div>
+
+<div class="carte">
+    <h2>@T["1. Compte d'envoi"]</h2>
+    <form method="post" asp-page-handler="Enregistrer" class="formulaire">
+        <div>
+            <label>@T["Méthode d'envoi"]</label>
+            <label class="case"><input type="radio" asp-for="Form.Mode" value="@ModesEnvoi.Microsoft365" /> @T["Microsoft 365 (recommandé) : aucun mot de passe, droit limité à une seule boîte"]</label>
+            <label class="case"><input type="radio" asp-for="Form.Mode" value="@ModesEnvoi.Smtp" /> @T["Serveur SMTP (relais interne ou autre fournisseur)"]</label>
+            @if (!Model.CertificatDisponible)
+            {
+                <div class="aide">@T["Le mode Microsoft 365 n'est disponible qu'après l'inscription automatique de l'application dans Entra ID."]</div>
+            }
+            <span asp-validation-for="Form.Mode" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.Expediteur">@T["Adresse qui envoie les mails"]</label>
+            <input asp-for="Form.Expediteur" type="text" maxlength="254" />
+            <div class="aide">@T["Conseil : une boîte partagée dédiée (ex. audit@votre-domaine), sans licence ni connexion interactive."]</div>
+            <span asp-validation-for="Form.Expediteur" class="erreur-champ"></span>
+        </div>
+        <details open="@(!m365)" data-details-smtp>
+            <summary>@T["Réglages SMTP (mode SMTP uniquement)"]</summary>
+            <div>
+                <label asp-for="Form.ServeurSmtp">@T["Serveur SMTP"]</label>
+                <input asp-for="Form.ServeurSmtp" type="text" maxlength="253" />
+                <span asp-validation-for="Form.ServeurSmtp" class="erreur-champ"></span>
+            </div>
+            <div>
+                <label asp-for="Form.Port">@T["Port"]</label>
+                <input asp-for="Form.Port" type="number" min="1" max="65535" />
+                <div class="aide">@T["587 (STARTTLS) ou 465 (TLS). Le chiffrement est toujours exigé."]</div>
+                <span asp-validation-for="Form.Port" class="erreur-champ"></span>
+            </div>
+            <div>
+                <label asp-for="Form.Identifiant">@T["Identifiant de connexion"]</label>
+                <input asp-for="Form.Identifiant" type="text" maxlength="320" autocomplete="off" />
+                <div class="aide">@T["Laisser vide si le relais n'exige pas d'authentification."]</div>
+                <span asp-validation-for="Form.Identifiant" class="erreur-champ"></span>
+            </div>
+            <div>
+                <label asp-for="Form.MotDePasse">@T["Mot de passe"]</label>
+                <input asp-for="Form.MotDePasse" type="password" autocomplete="new-password" maxlength="256"
+                       placeholder="@(Model.MotDePasseExistant ? T["Laisser vide pour conserver le mot de passe actuel"] : "")" />
+                <span asp-validation-for="Form.MotDePasse" class="erreur-champ"></span>
+            </div>
+        </details>
+        <div class="boutons"><button type="submit">@T["Enregistrer le compte d'envoi"]</button></div>
+    </form>
+    @if (!m365)
+    {
+        <form method="post" asp-page-handler="Revocation" class="espace-haut">
+            <p>@T[c.RevocationTolerante ? "Révocation du certificat SMTP : tolérée si le serveur de révocation (CRL/OCSP) est injoignable." : "Révocation du certificat SMTP : vérification stricte."]
+            @if (c.RevocationTolerante) { <button type="submit" name="tolerer" value="false" class="secondaire petit">@T["Revenir à la vérification stricte"]</button> }
+            else { <button type="submit" name="tolerer" value="true" class="secondaire petit">@T["Tolérer une révocation injoignable"]</button> }</p>
+            <p class="aide">@T["À utiliser seulement si le serveur n'a pas accès en HTTP aux listes de révocation (erreur « serveur de révocation déconnecté »). Le nom, la chaîne de certification et la date restent vérifiés, et un certificat révoqué reste refusé. Solution préférée : ouvrir le port 80 vers les CRL/OCSP de l'autorité du certificat."]</p>
+        </form>
+    }
+</div>
+
+@if (TempData["Info"] is string infoX) { <div class="alerte info">@T.Libre(infoX)</div> }
+@if (Model.CommandesExchange is null)
+{
+    <div class="carte" data-pour-mode="@ModesEnvoi.Microsoft365" hidden="@(!m365)">
+        <h2>@T["Autoriser l'envoi depuis la boîte d'expédition (une seule fois)"]</h2>
+        <div class="alerte attention">@T["Le mode Microsoft 365 n'est disponible qu'après l'inscription automatique de l'application dans Entra ID."] <a asp-page="/Configuration/Parametres" asp-fragment="microsoft">@T["Configurer la connexion Microsoft"]</a></div>
+        <p class="aide">@T["Une fois la connexion Microsoft configurée, les instructions pour autoriser la boîte d'expédition s'affichent ici."]</p>
+    </div>
+}
+else
+{
+    var balAffichee = Model.ExchangePret ? c.Expediteur : (Model.Form.Expediteur ?? "");
+    // Droit fonctionnel = un envoi a reussi depuis la boite actuelle : les methodes d'autorisation sont repliees.
+    var fonctionnel = Model.ExchangePret && c.Mode == ModesEnvoi.Microsoft365 && c.DroitDonne && c.DernierTestLe is not null;
+    <div class="carte" data-pour-mode="@ModesEnvoi.Microsoft365" hidden="@(!m365)">
+        <h2>@T["Autoriser l'envoi depuis la boîte d'expédition (une seule fois)"] <code data-boite-texte>@(balAffichee == "" ? T["(adresse à saisir ci-dessus)"] : balAffichee)</code></h2>
+        @if (Model.ExchangePret)
+        {
+            if (fonctionnel)
+            {
+                <p><span class="badge ok">@T["Droit d'envoi fonctionnel"]</span> @T.F("mail de test réussi le {0} depuis {1}.", c.DernierTestLe!.Value.ToLocalTime().ToString("g"), c.Expediteur)</p>
+            }
+            else if (c.DroitDonne)
+            {
+                <p><span class="badge ok">@T["Droit d'envoi donné"]</span> @T.F(c.AutorisationMethode == "automatique" ? "pour {0} le {1}, par le bouton automatique." : "pour {0} le {1}, par les commandes PowerShell (déclaré).", c.BoiteAutorisee!, c.ConfigureeLe?.ToLocalTime().ToString("g") ?? "–")</p>
+            }
+            else
+            {
+                <p><span class="badge crit-ELEVE">@T["Droit d'envoi à donner"]</span> @(string.IsNullOrEmpty(c.BoiteAutorisee) ? T["Aucune autorisation n'a encore été faite depuis VigieAD pour cette boîte : utilisez la méthode 1 ou 2 ci-dessous."] : T.F("Le droit d'envoi a été donné pour {0}, qui le garde encore. Refaites la méthode 1 ou 2 pour la nouvelle adresse : le droit de {0} sera retiré automatiquement au même moment.", c.BoiteAutorisee))</p>
+            }
+        }
+        <details class="methodes-autorisation" open="@(!fonctionnel)" data-boite-validee="@(fonctionnel ? c.Expediteur : null)">
+        <summary>@T["Méthodes d'autorisation"]@(fonctionnel ? " " + T["(à refaire seulement si vous changez de boîte d'expédition)"] : "")</summary>
+        <p class="aide">@T["Pour des raisons de sécurité, la plateforme n'a pas le droit d'envoyer « au nom de n'importe qui ». Ce droit se donne dans Exchange Online, limité à cette seule boîte."]
+            @T["Ne donnez pas la permission « Mail.Send » dans Entra ID : elle s'appliquerait à toutes les boîtes."]</p>
+        <p class="aide">@T["Avant tout : la boîte d'expédition doit exister dans Exchange Online. Créez-la si besoin comme boîte partagée dans le"] <a href="https://admin.exchange.microsoft.com/#/mailboxes" target="_blank" rel="noopener noreferrer">@T["centre d'administration Exchange"]</a> (@T["Destinataires > Boîtes aux lettres > Ajouter une boîte aux lettres partagée"]).</p>
+
+        <h3>@T["Méthode 1 : automatiquement (recommandé)"]</h3>
+        <p class="aide">@T["Cette méthode ne crée pas le principal de service côté Exchange (seule la commande PowerShell New-ServicePrincipal le fait). Si le mail de test échoue encore 2 heures après, utilisez la méthode 2 : elle complète la configuration et vérifie le droit sans délai de cache."]</p>
+        @if (!Model.ExchangePret)
+        {
+            <p class="aide">@T["Enregistrez d'abord le compte d'envoi en mode Microsoft 365 (bouton « Enregistrer le compte d'envoi ») : le bouton d'autorisation apparaîtra ici."]</p>
+        }
+        else if (Model.DemandeExchange is { } dx)
+        {
+            @if (dx.Recu)
+            {
+                <p><span class="badge ok">@T["Connexion Microsoft reçue"]</span> @T["Cliquez sur Continuer : VigieAD donne le droit d'envoi limité à cette boîte."] @T[AutorisationExchange.MessageDelai]</p>
+            }
+            else
+            {
+                <p class="aide">@T["Page Microsoft fermée ?"] <a href="@dx.UrlAutorisation" rel="noopener noreferrer">@T["Rouvrir la page de connexion Microsoft"]</a> · @T.F("valable jusqu'à {0}.", dx.Expiration.ToLocalTime().ToString("t"))</p>
+            }
+            <div class="boutons">
+                <form method="post" asp-page-handler="TerminerExchange"><button type="submit">@T["Continuer"]</button></form>
+                <form method="post" asp-page-handler="AnnulerExchange"><button type="submit" class="secondaire">@T["Annuler"]</button></form>
+            </div>
+        }
+        else if (Model.Local)
+        {
+            <p class="aide">@T["Connectez-vous avec un compte Administrateur Exchange ou Administrateur général : VigieAD donne à son application le rôle « Application Mail.Send » limité à cette seule boîte, puis retire aussitôt les droits temporaires de l'outil Microsoft. L'accès administrateur n'est jamais enregistré. Cette mise en place utilise une interface Microsoft en préversion : en cas d'échec, utilisez la méthode 2."]</p>
+            <form method="post" asp-page-handler="DemarrerExchange"><button type="submit">@T["Autoriser automatiquement"]</button></form>
+        }
+        else
+        {
+            <p class="aide">@T["Autorisation automatique : depuis le navigateur du serveur VigieAD uniquement (https://localhost/)."]</p>
+        }
+
+        <h3>@T["Méthode 2 : avec PowerShell"]</h3>
+        <ol class="etapes">
+            <li>@T["Où : sur votre propre poste Windows, dans une fenêtre PowerShell normale (pas besoin de l'ouvrir en administrateur, ni d'être sur le serveur VigieAD). Le poste doit avoir accès à Internet."]
+                @T["Sans poste Windows : ouvrez"] <a href="https://shell.azure.com" target="_blank" rel="noopener noreferrer">Azure Cloud Shell</a> @T["(choisissez PowerShell) : le module Exchange Online y est déjà installé."]</li>
+            <li>@T["Copiez tout le bloc ci-dessous et collez-le dans la fenêtre. Au premier lancement, PowerShell peut demander d'installer le module « ExchangeOnlineManagement » : répondez Oui (O)."]</li>
+            <li>@T["Une fenêtre de connexion Microsoft s'ouvre : connectez-vous avec un compte Administrateur Exchange ou Administrateur général du locataire."]</li>
+            <li>@T["La dernière commande affiche « Application Mail.Send » avec InScope = True : l'autorisation est en place."]</li>
+        </ol>
+        <div class="boutons"><button type="button" class="secondaire copier" data-cible="commandes-exchange" data-ok="@T["Copié"]" data-ctrlc="@T["Texte sélectionné : Ctrl+C"]">@T["Copier les commandes"]</button></div>
+        <pre class="code bloc" id="commandes-exchange" data-modele="@Model.CommandesExchange" data-repere="@MessagerieModel.RepereBoite" data-vide="@("<" + T["adresse"] + ">")">@Model.CommandesExchange.Replace(MessagerieModel.RepereBoite, balAffichee == "" ? "<" + T["adresse"] + ">" : balAffichee)</pre>
+        <p class="aide">@T["Pour vérifier ensuite : l'application de VigieAD est visible dans le"] <a href="https://entra.microsoft.com/#view/Microsoft_AAD_IAM/StartboardApplicationsMenuBlade/~/AppAppsPreview" target="_blank" rel="noopener noreferrer">@T["centre d'administration Entra"]</a> (@T["Applications d'entreprise"]).</p>
+        <p class="aide">@T["La prise en compte peut demander jusqu'à 2 heures. Ensuite, envoyez un mail de test (section 3) : le bandeau rouge disparaît dès qu'un test réussit."]</p>
+        @if (Model.ExchangePret)
+        {
+            <form method="post" asp-page-handler="PowerShellFait" class="boutons"><button type="submit" class="secondaire">@T["J'ai exécuté les commandes (InScope = True)"]</button> <span class="aide">@T["VigieAD ne voit pas le résultat des commandes PowerShell : ce bouton note la date pour le délai de 2 heures."]</span></form>
+        }
+        <p class="aide"><b>@T["Changement de boîte d'expédition :"]</b> @T["enregistrez la nouvelle adresse puis relancez l'une des deux méthodes : la nouvelle boîte reçoit le droit d'envoi et les anciennes le perdent (seuls les droits de l'application VigieAD sont touchés)."]</p>
+        </details>
+    </div>
+}
+
+<div class="carte">
+    <h2>@T["2. Destinataires et fréquence"]</h2>
+    @if (c.Abonnes.Count == 0)
+    {
+        <p class="aide">@T["Aucun destinataire pour le moment."]</p>
+    }
+    else
+    {
+        <table class="destinataires">
+            <thead><tr><th>@T["Adresse"]</th><th>@T["Fréquence"]</th><th>@T["Rapport utilisateurs"]</th><th>@T["Rapport ordinateurs"]</th><th>@T["Rapport serveurs de fichiers"]</th><th>@T["Rapport Entra ID"]</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var a in c.Abonnes)
+            {
+                var f = "d-" + a.Id;
+                <tr>
+                    <td><input form="@f" type="text" name="adresse" value="@a.Adresse" maxlength="254" aria-label="@T["Adresse"]" /></td>
+                    <td><select form="@f" name="frequence" aria-label="@T["Fréquence"]">
+                        @foreach (var q in Frequences.Toutes) { <option value="@q.Code" selected="@(q.Code == a.Frequence)">@T[q.Libelle]</option> }
+                    </select></td>
+                    <td><label class="case"><input form="@f" type="checkbox" name="utilisateurs" value="true" checked="@a.JoindreUtilisateurs" /> @T["Oui"]</label></td>
+                    <td><label class="case"><input form="@f" type="checkbox" name="ordinateurs" value="true" checked="@a.JoindreOrdinateurs" /> @T["Oui"]</label></td>
+                    <td><label class="case"><input form="@f" type="checkbox" name="serveursFichiers" value="true" checked="@a.JoindreServeursFichiers" /> @T["Oui"]</label></td>
+                    <td><label class="case"><input form="@f" type="checkbox" name="entra" value="true" checked="@a.JoindreEntra" /> @T["Oui"]</label></td>
+                    <td class="actions">
+                        <form id="@f" method="post" asp-page-handler="Modifier" asp-route-id="@a.Id" class="en-ligne"><button type="submit" class="secondaire petit">@T["Enregistrer"]</button></form>
+                        <form method="post" asp-page-handler="Supprimer" asp-route-id="@a.Id" data-confirmer="@T.F("Retirer {0} ?", a.Adresse)" class="en-ligne"><button type="submit" class="secondaire petit">@T["Retirer"]</button></form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+    <form method="post" asp-page-handler="Ajouter" class="formulaire">
+        <div>
+            <label asp-for="NouvelleAdresse">@T["Adresse"]</label>
+            <input asp-for="NouvelleAdresse" type="text" maxlength="254" />
+        </div>
+        <div>
+            <label asp-for="NouvelleFrequence">@T["Fréquence"]</label>
+            <select asp-for="NouvelleFrequence">
+                @foreach (var f in Frequences.Toutes) { <option value="@f.Code">@T[f.Libelle]</option> }
+            </select>
+
+        </div>
+        <div>
+            <label>@T["Pièces jointes"]</label>
+            <label class="case"><input type="checkbox" name="NouveauUtilisateurs" value="true" /> @T["Rapport utilisateurs"]</label>
+            <label class="case"><input type="checkbox" name="NouveauOrdinateurs" value="true" /> @T["Rapport ordinateurs"]</label>
+            <label class="case"><input type="checkbox" name="NouveauServeursFichiers" value="true" /> @T["Rapport serveurs de fichiers"]</label>
+            <label class="case"><input type="checkbox" name="NouveauEntra" value="true" /> @T["Rapport Entra ID"]</label>
+        </div>
+        <div class="boutons"><button type="submit">@T["Ajouter le destinataire"]</button></div>
+    </form>
+    <div class="aide">
+        <p>@T["Une même adresse peut figurer plusieurs fois, par exemple un rapport quotidien sans pièce jointe et une synthèse mensuelle avec le rapport ordinateurs. Les pièces jointes sont désactivées par défaut."]</p>
+        <p>@T["Rapport utilisateurs : le plus sensible, il désigne les comptes à privilèges, dormants ou sans expiration de mot de passe, soit une liste de cibles pour un attaquant. Réservez-le à des administrateurs habilités, jamais à une adresse externe."]</p>
+        <p>@T["Rapport ordinateurs : inventaire interne (noms des ordinateurs, systèmes, état BitLocker)."]</p>
+        <p>@T["Rapport serveurs de fichiers : carte des permissions, qui a accès à quels dossiers."]</p>
+        <p>@T["Rapport Entra ID : comptes cloud en anomalie (administrateurs sans MFA, comptes dormants, invités), aussi sensible que le rapport utilisateurs."]</p>
+    </div>
+</div>
+
+<div class="carte">
+    <h2>@T["3. Tester l'envoi"]</h2>
+    <form method="post" asp-page-handler="EnvoyerTest" class="formulaire">
+        <div>
+            <label asp-for="AdresseTest">@T["Envoyer un mail de test à"]</label>
+            <input asp-for="AdresseTest" type="text" maxlength="254" />
+        </div>
+        <div class="boutons"><button type="submit" class="secondaire">@T["Envoyer le test"]</button></div>
+    </form>
+    <form method="post" asp-page-handler="EnvoyerRapport" class="espace-haut">
+        <p class="aide">@T["Envoie tout de suite le rapport du dernier audit à tous les destinataires, quelle que soit leur fréquence, avec les pièces jointes choisies : c'est exactement le mail envoyé chaque jour après l'audit."]</p>
+        <div class="boutons"><button type="submit" class="secondaire">@T["Envoyer le rapport maintenant"]</button></div>
+    </form>
+</div>

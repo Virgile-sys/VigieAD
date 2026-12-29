@@ -1,0 +1,155 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.EntraIDModel
+@using AuditPlateforme.Web.Services
+@{ ViewData["Title"] = T["Microsoft Entra ID"]; var p = Model.P; }
+<h1>@T["Microsoft Entra ID"]</h1>
+<p class="sous-titre">@T["Audit quotidien des comptes du locataire Microsoft Entra ID (anciennement Azure AD) : MFA, rôles d'administration, comptes dormants, invités et écarts avec l'AD local. Lecture seule."]</p>
+@if (TempData["Info"] is string info) { <div class="alerte info">@T.Libre(info)</div> }
+
+@if (!Model.Configure)
+{
+<div class="carte">
+    <h2>@T["Application d'audit"]</h2>
+    @if (Model.Demande is { } d)
+    {
+        @if (d.Recu)
+        {
+            <p><span class="badge ok">@T["Connexion Microsoft reçue"]</span> @T["Cliquez sur Continuer : VigieAD crée l'application d'audit et son certificat (quelques secondes)."]</p>
+        }
+        else
+        {
+            <ol class="etapes">
+                <li>@T["Sur la page Microsoft, connectez-vous avec un compte Administrateur général ou Administrateur de rôle privilégié (nécessaire pour accorder des droits applicatifs)."]</li>
+                <li>@T["Microsoft affiche « Microsoft Graph Command Line Tools » et les autorisations demandées : acceptez, de préférence sans cocher « Consentement au nom de votre organisation ». Ces droits sont retirés automatiquement à la fin."]</li>
+                <li>@T["Microsoft vous ramène ici : cliquez sur Continuer."]</li>
+            </ol>
+            <p class="aide">@T["Page Microsoft fermée ?"] <a href="@d.UrlAutorisation" rel="noopener noreferrer">@T["Rouvrir la page de connexion Microsoft"]</a> · @T.F("valable jusqu'à {0}.", d.Expiration.ToLocalTime().ToString("t"))</p>
+        }
+        <div class="boutons">
+            <form method="post" asp-page-handler="Terminer"><button type="submit">@T["Continuer"]</button></form>
+            <form method="post" asp-page-handler="Annuler"><button type="submit" class="secondaire">@T["Annuler"]</button></form>
+        </div>
+    }
+    else
+    {
+        <p>@T.F("VigieAD crée une application dédiée, « {0} », distincte de l'application de connexion :", InscriptionAuditEntra.NomApplication)</p>
+        <ul>
+            <li>@T["authentification par un certificat généré sur ce serveur (clé privée chiffrée, jamais exportée), aucun secret ;"]</li>
+            <li>@T["aucune connexion d'utilisateur possible à cette application ;"]</li>
+            <li>@T["droits de Microsoft Graph en lecture seule uniquement :"]
+                <ul>@foreach (var (valeur, raison) in InscriptionAuditEntra.Droits) { <li><code>@valeur</code> : @T[raison]</li> }</ul>
+            </li>
+        </ul>
+        @if (Model.Local)
+        {
+            <form method="post" asp-page-handler="Demarrer"><button type="submit">@T["Se connecter à Microsoft et créer l'application"]</button></form>
+        }
+        else
+        {
+            <div class="alerte attention">@T[EntraIDModel.MessageServeur]</div>
+        }
+    }
+</div>
+<div class="carte">
+    <h2>@T["Licences et données disponibles"]</h2>
+    <p>@T["Sans licence Entra ID P1 ou P2 (incluse dans Microsoft 365 Business Premium, E3 et E5), Microsoft ne fournit ni les dates de connexion ni l'état du MFA. VigieAD le détecte et le signale : ces contrôles sont alors suspendus, jamais comptés comme conformes."]</p>
+</div>
+}
+else
+{
+<div class="carte">
+    <h2>@T["Application d'audit"] @if (p.AuditEntraActif) { <span class="badge ok">@T["Actif"]</span> } else { <span class="badge">@T["Désactivé"]</span> }</h2>
+    <dl class="details">
+        <dt>@T["Locataire"]</dt><dd>@p.AuditEntraNom <span class="aide">(@p.AuditEntraTenantId)</span></dd>
+        <dt>@T["Application"]</dt><dd>@InscriptionAuditEntra.NomApplication <span class="aide">(@p.AuditEntraClientId)</span></dd>
+        <dt>@T["Certificat"]</dt>
+        <dd>
+            @if (p.AuditEntraCertificatExpiration is { } exp)
+            {
+                @T.F("valable jusqu'au {0}", exp.ToLocalTime().ToString("dd/MM/yyyy"))
+                @if (exp < DateTime.UtcNow.AddDays(60)) { <span class="badge crit-ELEVE">@T["Expire bientôt : oubliez puis recréez l'application"]</span> }
+            }
+        </dd>
+        <dt>@T["Dates de connexion"]</dt>
+        <dd>@(p.AuditEntraConnexionsDisponibles switch { true => T["disponibles"], false => T["indisponibles (licence Entra ID P1 ou P2 requise) : comptes dormants non détectés"], _ => T["connues après le premier audit"] })</dd>
+        <dt>@T["État du MFA"]</dt>
+        <dd>@(p.AuditEntraMfaDisponible switch { true => T["disponible"], false => T["indisponible (licence Entra ID P1 ou P2 requise) : comptes sans MFA non détectés"], _ => T["connu après le premier audit"] })</dd>
+        <dt>@T["Noms des licences"]</dt>
+        <dd>@(p.AuditEntraLicencesDisponibles switch { true => T["disponibles"], false => T["indisponibles : autorisation LicenseAssignment.Read.All absente"], _ => T["connus après le premier audit"] })</dd>
+        <dt>@T["Types de boîte aux lettres"]</dt>
+        <dd>@(p.AuditEntraTypesBoiteDisponibles switch { true => T["disponibles"], false => T["indisponibles : autorisation MailboxSettings.Read absente"], _ => T["connus après le premier audit"] })</dd>
+        @if (Model.DerniereMesure is { } m)
+        {
+            <dt>@T["Dernier audit"]</dt><dd>@m.Jour.ToString("dd/MM/yyyy") : @T.F("{0} anomalie(s) sur {1} comptes", m.Anomalies, m.Total) · <a asp-page="/EntraID">@T["Voir les anomalies"]</a></dd>
+        }
+    </dl>
+    <div class="boutons">
+        <form method="post" asp-page-handler="Tester"><button type="submit" class="secondaire">@T["Tester l'accès"]</button></form>
+        <form method="post" asp-page-handler="Activer" asp-route-actif="@(!p.AuditEntraActif)">
+            <button type="submit" class="secondaire">@(p.AuditEntraActif ? T["Désactiver l'audit"] : T["Activer l'audit"])</button>
+        </form>
+        <form method="post" asp-page-handler="Oublier" data-confirmer="@T["Oublier l'application d'audit ? Il faudra aussi la supprimer dans Entra ID."]">
+            <button type="submit" class="danger">@T["Oublier l'application"]</button>
+        </form>
+    </div>
+</div>
+
+<div class="carte">
+    <h2>@T["Autorisations de l'application d'audit"]</h2>
+    <p>@T["Droits de Microsoft Graph en lecture seule attendus par cette version :"]</p>
+    <ul>@foreach (var (valeur, raison) in InscriptionAuditEntra.Droits) { <li><code>@valeur</code> : @T[raison]</li> }</ul>
+    @if (Model.Demande is { } dm && Model.MiseAJour)
+    {
+        @if (dm.Recu)
+        {
+            <p><span class="badge ok">@T["Connexion Microsoft reçue"]</span> @T["Cliquez sur Continuer : VigieAD ajoute les autorisations manquantes."]</p>
+        }
+        else
+        {
+            <ol class="etapes">
+                <li>@T["Sur la page Microsoft, connectez-vous avec un compte Administrateur général ou Administrateur de rôle privilégié (nécessaire pour accorder des droits applicatifs)."]</li>
+                <li>@T["Microsoft affiche « Microsoft Graph Command Line Tools » et les autorisations demandées : acceptez, de préférence sans cocher « Consentement au nom de votre organisation ». Ces droits sont retirés automatiquement à la fin."]</li>
+                <li>@T["Microsoft vous ramène ici : cliquez sur Continuer."]</li>
+            </ol>
+            <p class="aide">@T["Page Microsoft fermée ?"] <a href="@dm.UrlAutorisation" rel="noopener noreferrer">@T["Rouvrir la page de connexion Microsoft"]</a> · @T.F("valable jusqu'à {0}.", dm.Expiration.ToLocalTime().ToString("t"))</p>
+        }
+        <div class="boutons">
+            <form method="post" asp-page-handler="TerminerMaj"><button type="submit">@T["Continuer"]</button></form>
+            <form method="post" asp-page-handler="Annuler"><button type="submit" class="secondaire">@T["Annuler"]</button></form>
+        </div>
+    }
+    else if (Model.Local)
+    {
+        <p class="aide">@T["Application créée avec une version antérieure : ajoutez les autorisations manquantes, sans recréer l'application ni son certificat. Les autorisations déjà accordées restent inchangées."]</p>
+        <form method="post" asp-page-handler="DemarrerMaj"><button type="submit" class="secondaire">@T["Mettre à jour les autorisations"]</button></form>
+    }
+    else
+    {
+        <div class="alerte attention">@T["Mise à jour des autorisations :"] @T[EntraIDModel.MessageServeur]</div>
+    }
+</div>
+
+<div class="carte">
+    <h2>@T["Comptes d'urgence (break-glass)"]</h2>
+    <p>@T["Comptes cloud réservés aux urgences, normalement jamais utilisés : ils ne sont pas signalés comme dormants. Le MFA et les rôles restent contrôlés. Un UPN par ligne."]</p>
+    <form method="post" asp-page-handler="Urgence" class="formulaire">
+        <div>
+            <textarea asp-for="ComptesUrgence" rows="3" maxlength="2000" placeholder="urgence1@contoso.onmicrosoft.com" spellcheck="false"></textarea>
+        </div>
+        <div><button type="submit">@T["Enregistrer"]</button></div>
+    </form>
+</div>
+
+<div class="carte">
+    <h2>@T["Contrôles effectués"]</h2>
+    <ul>
+        <li>@T["MFA : compte sans méthode enregistrée (critique pour un administrateur), ou limité au SMS, à l'appel ou au courriel."]</li>
+        <li>@T["Administrateurs : rôles sensibles permanents, administrateur synchronisé depuis l'AD, invité administrateur, nombre d'administrateurs généraux."]</li>
+        <li>@T["Comptes dormants selon les seuils de Criticités > Criticité utilisateurs, jamais connectés, désactivés mais encore sous licence ou titulaires d'un rôle."]</li>
+        <li>@T["Invités : invitation jamais acceptée depuis plus de 30 jours, invités inactifs."]</li>
+        <li>@T["Écarts avec l'AD : compte désactivé dans un domaine audité mais encore actif dans Entra ID."]</li>
+        <li>@T["Boîtes partagées, salles et équipements : connexion directe autorisée (elle doit être bloquée), connexions récentes ; ni MFA ni dormance pour ces boîtes."]</li>
+        <li>@T["Mots de passe des comptes cloud : jamais expirés ou non renouvelés depuis un an (poids faible)."]</li>
+    </ul>
+</div>
+}

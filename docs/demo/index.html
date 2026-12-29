@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VigieAD interactive demo</title>
+<meta name="claude:search" content="Interactive demo of VigieAD, a web application that audits Active Directory, Microsoft Entra ID and file server permissions. The visitor clicks through the real pages with fictional data: dashboard with trend charts, sortable lists of anomalies, users and computers, folder permission details, settings and log. English and French, with a guided tour.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Click through VigieAD, an audit platform for Active Directory, Entra ID and file servers, with fictional data. Nothing to install.">
+<link rel="icon" href="assets/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/demo.css">
+</head>
+<body>
+<!-- VigieAD is source-available under the PolyForm Internal Use License 1.0.0:
+     https://polyformproject.org/licenses/internal-use/1.0.0
+     Required Notice: Copyright 2026 Virgile PARAT (https://www.virgile-parat.fr)
+     Fictional data: Contoso and Fabrikam are example names. No request leaves this folder. -->
+<div id="demo-barre"></div>
+<div id="app"><p style="padding:20px">Loading…</p></div>
+<noscript><p style="padding:20px">This demo needs JavaScript.</p></noscript>
+<div id="demo-visite" role="dialog" aria-label="VigieAD" hidden></div>
+<div id="demo-fenetre" role="dialog" aria-modal="true" aria-label="Export" hidden><div><header><h2></h2><p class="demo-aide"></p><a class="bouton secondaire demo-telecharger" download></a><button type="button" class="demo-fermer"></button></header><div class="demo-corps"></div></div></div>
+<div id="demo-note" role="status" hidden></div>
+<script src="assets/donnees.js"></script>
+<script src="assets/commun.js"></script>
+<script src="assets/courbes.js"></script>
+<script src="assets/listes.js"></script>
+<script src="assets/application.js"></script>
+<script src="assets/demo.js"></script>
+</body>
+</html>

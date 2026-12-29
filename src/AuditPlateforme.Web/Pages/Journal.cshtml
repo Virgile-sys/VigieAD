@@ -1,0 +1,53 @@
+@page
+@model JournalModel
+@{
+    ViewData["Title"] = T["Journal"];
+}
+<partial name="_OngletsJournal" />
+<p class="sous-titre">@T["Actions effectuées sur la plateforme : connexions, modifications de configuration, audits, envois."]</p>
+
+<div class="carte">
+    <form method="get" id="filtres" class="filtres">
+        <div>
+            <label for="q">@T["Recherche"]</label>
+            <input id="q" name="q" type="search" value="@Model.Recherche" maxlength="200" placeholder="@T["utilisateur, action, détail, adresse IP, date…"]" />
+        </div>
+        <div><label for="du">@T["Du"]</label><input id="du" name="du" type="date" value="@Model.Du?.ToString("yyyy-MM-dd")" /></div>
+        <div><label for="au">@T["Au"]</label><input id="au" name="au" type="date" value="@Model.Au?.ToString("yyyy-MM-dd")" /></div>
+        <div class="boutons">
+            <button type="submit">@T["Filtrer"]</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Recherche) || Model.Du is not null || Model.Au is not null) { <a class="bouton secondaire" href="/Journal">@T["Effacer les filtres"]</a> }
+            <button type="submit" class="secondaire" name="handler" value="Csv">@T["Exporter en CSV"]</button>
+        </div>
+    </form>
+    <p class="aide">@T.F("{0} entrée(s) correspondent aux filtres.", Model.Total) @T["L'export CSV reprend les filtres."]</p>
+
+    @if (Model.Evenements.Count == 0) { <p class="vide">@T["Aucun événement."]</p> }
+    else
+    {
+        <table>
+            <thead><tr><th>@T["Date"]</th><th>@T["Utilisateur"]</th><th>@T["Adresse IP"]</th><th>@T["Action"]</th><th>@T["Détail"]</th></tr></thead>
+            <tbody>
+            @foreach (var e in Model.Evenements)
+            {
+                <tr><td>@e.Date.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</td><td>@T.Auteur(e.Utilisateur)</td><td>@e.AdresseIp</td><td>@T[e.Action]</td><td>@T.Libre(e.Detail)</td></tr>
+            }
+            </tbody>
+        </table>
+        @if (Model.Pages > 1)
+        {
+            <p class="pagination">
+                @if (Model.NumPage > 1) { <a href="@Model.Lien(Model.NumPage - 1)">‹ @T["Précédente"]</a> }
+                <span>@T.F("Page {0} sur {1}", Model.NumPage, Model.Pages)</span>
+                @if (Model.NumPage < Model.Pages) { <a href="@Model.Lien(Model.NumPage + 1)">@T["Suivante"] ›</a> }
+            </p>
+        }
+        <p class="par-page"><label>@T["Résultats par page"]
+            <select name="n" form="filtres" class="auto-envoi">
+                @foreach (var n in JournalModel.TaillesPage) { <option value="@n" selected="@(Model.ParPage == n)">@n</option> }
+            </select>
+        </label></p>
+    }
+</div>
+
+<p class="aide"><a href="/Configuration/Sauvegarde#conservation">@T["Taille et conservation du journal : page Sauvegarde"]</a></p>

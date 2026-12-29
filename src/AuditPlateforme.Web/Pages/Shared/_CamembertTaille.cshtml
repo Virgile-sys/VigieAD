@@ -1,0 +1,42 @@
+@model List<AuditPlateforme.Web.Pages.Configuration.SauvegardeModel.Ligne>
+@using AuditPlateforme.Web.Services
+@{
+    // Anneau des tailles : 6 parts nommees + « Autres » (gris) ; libelle, taille et part dans la legende (jamais la couleur seule).
+    const double C = 100, R = 84, r = 54;
+    var parts = Model.Where(x => x.Classe is not null).Select(x => (x.Libelle, x.Octets, Classe: x.Classe!)).ToList();
+    parts.Add(("Autres données", Model.Where(x => x.Classe is null).Sum(x => x.Octets), "part-autres"));
+    parts = parts.Where(x => x.Octets > 0).ToList();
+    var total = Math.Max(1L, parts.Sum(x => x.Octets));
+    string Point(double rayon, double angle) => Courbes.F(C + rayon * Math.Sin(angle)) + "," + Courbes.F(C - rayon * Math.Cos(angle));
+    string Arc(double a0, double a1)
+    {
+        var grand = a1 - a0 > Math.PI ? 1 : 0;
+        return $"M{Point(R, a0)} A{R},{R} 0 {grand} 1 {Point(R, a1)} L{Point(r, a1)} A{r},{r} 0 {grand} 0 {Point(r, a0)} Z";
+    }
+    string Taille(long o) => AuditPlateforme.Web.Pages.Configuration.SauvegardeModel.Taille(T, o);
+    var angle = 0.0;
+}
+<div class="camembert">
+    <svg viewBox="0 0 200 200" role="img" aria-label="@T["Place occupée dans la base"]">
+        @for (var i = 0; i < parts.Count; i++)
+        {
+            var p = parts[i];
+            var titre = $"{T[p.Libelle]} : {Taille(p.Octets)} ({100.0 * p.Octets / total:0.#} %)";
+            if (parts.Count == 1) { <circle class="@p.Classe" cx="100" cy="100" r="@((R + r) / 2)" fill="none" stroke-width="@(R - r)"><title>@titre</title></circle> }
+            else
+            {
+                var a1 = angle + 2 * Math.PI * p.Octets / total;
+                <path class="@p.Classe" d="@Arc(angle, a1)"><title>@titre</title></path>
+                angle = a1;
+            }
+        }
+        <text class="total" x="100" y="100" text-anchor="middle">@Taille(total)</text>
+        <text class="sous-total" x="100" y="120" text-anchor="middle">@T["au total"]</text>
+    </svg>
+    <ul class="legende-parts">
+        @foreach (var p in parts)
+        {
+            <li><i class="carre @p.Classe"></i><span class="nom">@T[p.Libelle]</span><b>@Taille(p.Octets)</b><span class="pct">@((100.0 * p.Octets / total).ToString("0.#")) %</span></li>
+        }
+    </ul>
+</div>

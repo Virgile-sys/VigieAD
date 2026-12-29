@@ -1,0 +1,50 @@
+@model AuditPlateforme.Web.Services.Courbes.Graphique
+@using AuditPlateforme.Web.Services
+@{
+    var pas = (string)ViewData["Pas"]!;
+    var global = Model.Type == "Global";
+    var serveurs = Model.Type == "Serveurs";
+    ViewData["Large"] = global || serveurs;
+}
+<div class="carte @(global || serveurs ? "pleine" : "")">
+    @{
+        var lienTitre = Model.Type switch
+        {
+            "Locataire" => Url.Page("/EntraID"),
+            "Serveur" or "Serveurs" => Url.Page("/ServeursFichiers"),
+            "Domaine" => Url.Page("/Anomalies", new { cible = Model.Cible }),
+            _ => Url.Page("/Anomalies"),
+        };
+        var origine = Model.Type switch { "Locataire" => "Entra ID", "Serveur" or "Serveurs" => "Serveur de fichiers", _ => "Domaine AD" };
+    }
+    <h2><a class="lien-titre" href="@lienTitre">@T[Model.Cible]</a> <partial name="_Origine" model="origine" />@if (global && Model.Series.Any(s => s.Categorie == AuditPlateforme.Web.Data.Categories.EntraID)) { <text> </text><partial name="_Origine" model="@("Entra ID")" /> }@if (global) { <span class="aide">@(Model.Series.Any(s => s.Categorie == AuditPlateforme.Web.Data.Categories.EntraID) ? T["Somme des domaines AD et du locataire Entra ID sélectionnés"] : T["Somme des domaines sélectionnés"])</span> }</h2>
+    <partial name="_Graphique" model="Model" />
+    <div class="aide">
+        @T["Nombre d'anomalies (critique, élevé, moyen, à nettoyer)."]
+        @if (pas != "jour") { @T["Valeur relevée en fin de période."] }
+        @if (serveurs)
+        {
+            <a asp-page="/ServeursFichiers">@T.F("Détail : {0}", T["Serveurs de fichiers"])</a>
+        }
+        else if (Model.Type == "Locataire")
+        {
+            <a asp-page="/EntraID">@T.F("Détail : {0}", T[AuditPlateforme.Web.Data.Categories.EntraID])</a>
+        }
+        else if (!global)
+        {
+            foreach (var s in Model.Series) { <a asp-page="/Anomalies" asp-route-cible="@Model.Cible" asp-route-categorie="@s.Categorie">@T.F("Détail : {0}", T[s.Categorie])</a> }
+        }
+    </div>
+    <details>
+        <summary>@T["Voir les valeurs"]</summary>
+        <table class="compact">
+            <thead><tr><th>@T["Date"]</th>@foreach (var s in Model.Series) { <th>@(serveurs ? s.Categorie : T[s.Categorie])</th> }</tr></thead>
+            <tbody>
+            @for (var i = Model.Dates.Count - 1; i >= 0; i--)
+            {
+                <tr><td>@Courbes.Libelle(Model.Dates[i], pas, System.Globalization.CultureInfo.CurrentCulture)</td>@foreach (var s in Model.Series) { <td>@(s.Valeurs[i]?.ToString() ?? "–")</td> }</tr>
+            }
+            </tbody>
+        </table>
+    </details>
+</div>

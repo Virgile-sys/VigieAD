@@ -1,0 +1,11 @@
+@* Pastilles des serveurs de fichiers du tableau de bord : un clic ajoute ou retire le serveur du graphique. *@
+@{
+    var puces = ViewData["Puces"] as List<AuditPlateforme.Web.Pages.IndexModel.PuceServeur> ?? new();
+}
+<div class="legende puces-series">
+    @foreach (var p in puces)
+    {
+        <a class="puce-serie @(p.Affiche ? "" : "masquee")" href="@p.Lien" aria-pressed="@(p.Affiche ? "true" : "false")"
+           title="@(p.Affiche ? T["Retirer du graphique"] : T["Ajouter au graphique"])"><i class="pastille @p.Classe"></i>@p.Nom</a>
+    }
+</div>

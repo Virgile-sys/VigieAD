@@ -1,0 +1,6 @@
+@{ var courante = ViewContext.RouteData.Values["page"]?.ToString(); }
+<h1>@T["Journal des actions"]</h1>
+<nav class="onglets" aria-label="@T["Journal des actions"]">
+    <a class="@(courante == "/Journal" ? "actif" : "")" aria-current="@(courante == "/Journal" ? "page" : null)" asp-page="/Journal">@T["Journal"]</a>
+    <a class="@(courante == "/Journal/ExportLogs" ? "actif" : "")" aria-current="@(courante == "/Journal/ExportLogs" ? "page" : null)" asp-page="/Journal/ExportLogs">@T["Export logs"]</a>
+</nav>

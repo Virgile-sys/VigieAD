@@ -1,0 +1,3 @@
+@model string
+@* Pastille d'origine d'un graphique du tableau de bord : Domaine AD, Entra ID ou serveur de fichiers. *@
+<span class="badge origine @(Model switch { "Entra ID" => "origine-entra", "Serveur de fichiers" => "origine-fichiers", _ => "origine-ad" })">@T[Model]</span>

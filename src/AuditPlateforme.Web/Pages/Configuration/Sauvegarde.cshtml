@@ -1,0 +1,158 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.SauvegardeModel
+@{ ViewData["Title"] = T["Sauvegarde"]; }
+<h1>@T["Sauvegarde"]</h1>
+
+@{
+    var r = Model.Reglages;
+    string Taille(long o) => AuditPlateforme.Web.Pages.Configuration.SauvegardeModel.Taille(T, o);
+    var M = AuditPlateforme.Web.Pages.Configuration.SauvegardeModel.MinMesuresJours;
+}
+<h2 class="titre-section" id="stockage">@T["Stockage et conservation"]</h2>
+<p class="sous-titre">@T["Place occupée par chaque type de données dans la base, et durée de conservation de chacun. Les sauvegardes quotidiennes de la base (Donnees\\Sauvegardes, 30 jours) grossissent avec elle."]</p>
+<div class="carte">
+    <h2>@T["Place occupée dans la base"]</h2>
+    <div class="stockage">
+        <partial name="_CamembertTaille" model="Model.Stockage" />
+        <table class="compact">
+            <thead><tr><th>@T["Données"]</th><th>@T["Enregistrements"]</th><th>@T["Taille"]</th></tr></thead>
+            <tbody>
+            @foreach (var l in Model.Stockage)
+            {
+                <tr><td>@T[l.Libelle] <span class="aide">(@T[l.Aide])</span></td><td>@(l.Libelle == "Autres" ? "" : l.N.ToString())</td><td>@Taille(l.Octets)</td></tr>
+            }
+            </tbody>
+            <tfoot><tr><th>@T["Fichier de la base"]</th><th></th><th>@Taille(Model.OctetsFichier)</th></tr></tfoot>
+        </table>
+    </div>
+    <p class="aide">@T["Tailles mesurées sur les documents (hors index), actualisées toutes les 10 minutes. Le fichier ne rétrécit pas tout seul après une suppression : l'espace libéré est réutilisé."]</p>
+</div>
+
+<div class="carte" id="conservation">
+    <h2>@T["Journal des actions"]</h2>
+    @if (Model.JournalPlusAncien is { } jpa) { <p class="aide">@T.F("Plus ancienne entrée : {0}.", jpa.ToLocalTime().ToString("dd/MM/yyyy"))</p> }
+    <form method="post" asp-page-handler="ConservationJournal" class="formulaire"
+          data-confirmer="@T["Les entrées au-delà de ces limites seront supprimées définitivement, maintenant puis chaque jour. Le changement est inscrit au journal. Continuer ?"]">
+        <div>
+            <label for="jours">@T["Conserver les entrées pendant (jours)"]</label>
+            <input id="jours" name="jours" type="number" min="0" max="36500" value="@r.JournalJours" />
+            <div class="aide">@T.F("0 = illimité ; sinon au moins {0} jours.", AuditPlateforme.Web.Pages.Configuration.SauvegardeModel.MinJournalJours)
+                @if (r.JournalJours > 0) { @T.F("Réglage actuel : {0} entrée(s) seraient supprimées aujourd'hui.", Model.JournalASupprimer(r.JournalJours, 0)) }</div>
+        </div>
+        <div>
+            <label for="entrees">@T["Nombre maximal d'entrées"]</label>
+            <input id="entrees" name="entrees" type="number" min="0" max="10000000" value="@r.JournalMaxEntrees" />
+            <div class="aide">@T.F("0 = illimité ; sinon au moins {0} entrées (les plus anciennes sont supprimées en premier).", AuditPlateforme.Web.Pages.Configuration.SauvegardeModel.MinJournalEntrees)</div>
+        </div>
+        <div class="boutons"><button type="submit">@T["Enregistrer la conservation"]</button></div>
+    </form>
+    <p class="aide">@T["Recommandé : au moins 365 jours. Le journal est la trace des connexions et des modifications en cas d'incident ; exportez-le en CSV avant de réduire la conservation."]</p>
+</div>
+
+<div class="carte">
+    <h2>@T["Historique des courbes"]</h2>
+    <p class="aide">@T["Le détail des anomalies est remplacé à chaque audit : seul l'historique quotidien (courbes, comparaisons des mails) s'accumule."]
+        @if (Model.MesurePlusAncienne is { } mpa) { @T.F("Plus ancienne : {0}.", mpa.ToString("dd/MM/yyyy")) }</p>
+    <form method="post" asp-page-handler="ConservationHistorique" class="formulaire" data-confirmer="@T["Les mesures plus anciennes que cette durée seront supprimées définitivement, maintenant puis chaque jour (les courbes ne remonteront plus au-delà). Le changement est inscrit au journal. Continuer ?"]">
+        <div>
+            <label for="jours-mesures">@T["Conserver l'historique pendant (jours)"]</label>
+            <input id="jours-mesures" name="jours" type="number" min="0" max="36500" value="@r.MesuresJours" />
+            <div class="aide">@T.F("0 = illimité ; sinon au moins {0} jours (courbes sur 90 jours, comparaisons mensuelles).", M)
+                @if (r.MesuresJours > 0) { @T.F("Réglage actuel : {0} mesure(s) seraient supprimées aujourd'hui.", Model.MesuresASupprimer(r.MesuresJours)) }</div>
+        </div>
+        <div class="boutons"><button type="submit">@T["Enregistrer la conservation"]</button></div>
+    </form>
+</div>
+
+<div class="carte" id="archives">
+    <h2>@T["Archives des audits détaillés"]</h2>
+    <p>@T["Par défaut, seul le dernier audit détaillé est gardé. Activez l'archivage d'une catégorie pour garder l'état complet de chaque audit pendant le nombre de jours choisi, et le consulter plus tard (export CSV). Les pages, compteurs, mails et exports habituels lisent toujours le dernier audit seulement."]</p>
+    <div class="alerte attention">@T["Les archives contiennent les mêmes données sensibles que les pages d'audit (comptes, droits, ordinateurs). Elles sont réservées aux administrateurs, chaque téléchargement est inscrit au journal, et elles font grossir la base et ses sauvegardes."]</div>
+    <form method="post" asp-page-handler="ConservationArchives" data-confirmer="@T["Les archives au-delà des nouvelles limites seront supprimées définitivement, maintenant puis chaque jour ; une catégorie à 0 jour perd toutes ses archives. Le changement est inscrit au journal. Continuer ?"]">
+        <table class="compact">
+            <thead><tr><th>@T["Catégorie"]</th><th>@T["Conserver (jours)"]</th><th>@T["Taille maximale (Mo)"]</th><th>@T["Archives"]</th><th>@T["Taille"]</th></tr></thead>
+            <tbody>
+            @foreach (var c in CategoriesArchive.Toutes)
+            {
+                var rg = AuditPlateforme.Web.Services.Audit.ArchivesAudit.Reglage(r, c);
+                var (na, oa) = AuditPlateforme.Web.Services.Audit.ArchivesAudit.Taille(Model.Db, c);
+                <tr>
+                    <td>@T[CategoriesArchive.Libelle(c)]</td>
+                    <td><input name="jours[@c]" type="number" min="0" max="@AuditPlateforme.Web.Services.Audit.ArchivesAudit.MaxJours" value="@rg.Jours" aria-label="@T["Conserver (jours)"] - @T[CategoriesArchive.Libelle(c)]" /></td>
+                    <td><input name="mo[@c]" type="number" min="0" max="@AuditPlateforme.Web.Services.Audit.ArchivesAudit.MaxMo" value="@rg.MaxMo" aria-label="@T["Taille maximale (Mo)"] - @T[CategoriesArchive.Libelle(c)]" /></td>
+                    <td>@na</td><td>@Taille(oa)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <p class="aide">@T["0 jour = pas d'archive (défaut). 0 Mo = sans limite de taille ; sinon les archives les plus anciennes de la catégorie sont supprimées dès que la limite est dépassée (un audit plus gros que la limite n'est pas gardé). Taille comptée après compression."]</p>
+        <div class="boutons"><button type="submit">@T["Enregistrer la conservation"]</button></div>
+    </form>
+    @if (Model.ListeArchives.Count > 0)
+    {
+        <h3>@T["Audits archivés"]</h3>
+        <table class="compact">
+            <thead><tr><th>@T["Date"]</th><th>@T["Catégorie"]</th><th>@T["Cible"]</th><th>@T["Éléments"]</th><th>@T["Taille"]</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var a in Model.ListeArchives)
+            {
+                <tr>
+                    <td>@a.Le.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td><td>@T[CategoriesArchive.Libelle(a.Categorie)]</td><td>@a.Cible</td><td>@a.Nombre</td><td>@Taille(a.Octets)</td>
+                    <td class="boutons-ligne">
+                        <a class="bouton secondaire petit" asp-page-handler="Archive" asp-route-id="@a.Id.ToString()">@T["Télécharger (CSV)"]</a>
+                        <form method="post" asp-page-handler="SupprimerArchive" asp-route-id="@a.Id.ToString()" class="en-ligne" data-confirmer="@T["Supprimer définitivement cette archive ?"]"><button type="submit" class="secondaire petit">@T["Supprimer"]</button></form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        @if (Model.ListeArchives.Count >= 300) { <p class="aide">@T["Les 300 archives les plus récentes sont affichées."]</p> }
+    }
+</div>
+
+<h2 class="titre-section" id="migration">@T["Sauvegarde et migration"]</h2>
+<p class="sous-titre">@T["Pour déplacer la plateforme vers un autre serveur ou une autre entreprise : exportez ici, installez la plateforme sur le nouveau serveur, puis importez le fichier."]</p>
+<div class="carte">
+    <h2>@T["Exporter la configuration"]</h2>
+    <p>@T["Le fichier contient tous les paramètres, comptes et mots de passe, chiffrés (AES-256) avec la phrase secrète choisie. Sans cette phrase, il est inexploitable : conservez-la séparément du fichier."]</p>
+    <form method="post" asp-page-handler="Exporter" class="formulaire">
+        <div>
+            <label asp-for="Phrase">@T.F("Phrase secrète ({0} caractères minimum)", Sauvegarde.LongueurMinPhrase)</label>
+            <input asp-for="Phrase" type="password" autocomplete="new-password" />
+            <span asp-validation-for="Phrase" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="PhraseConfirmation">@T["Confirmer la phrase secrète"]</label>
+            <input asp-for="PhraseConfirmation" type="password" autocomplete="new-password" />
+            <span asp-validation-for="PhraseConfirmation" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label class="case"><input asp-for="InclureMicrosoft" type="checkbox" /> @T["Inclure la connexion Microsoft (Entra ID)"]</label>
+            <div class="aide">@T["Décochez pour une installation dans une autre entreprise, qui aura sa propre inscription d'application."]</div>
+        </div>
+        <div class="boutons"><button type="submit">@T["Télécharger le fichier de configuration"]</button></div>
+    </form>
+</div>
+
+<div class="carte">
+    <h2>@T["Importer une configuration"]</h2>
+    <div class="alerte attention">@T["L'import remplace tous les domaines, serveurs, comptes et paramètres de messagerie actuels. L'historique des audits est conservé."]</div>
+    <form method="post" asp-page-handler="Importer" enctype="multipart/form-data" class="formulaire">
+        <div>
+            <label asp-for="Fichier">@T["Fichier .auditcfg"]</label>
+            <input asp-for="Fichier" type="file" accept=".auditcfg" />
+            <span asp-validation-for="Fichier" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label for="PhraseImport">@T["Phrase secrète"]</label>
+            <input id="PhraseImport" name="Phrase" type="password" autocomplete="off" />
+            <span asp-validation-for="Phrase" class="erreur-champ"></span>
+            <span class="erreur-champ">@(Model.ModelState["PhraseImport"]?.Errors.FirstOrDefault()?.ErrorMessage)</span>
+        </div>
+        <div>
+            <label class="case"><input asp-for="ConfirmerRemplacement" type="checkbox" /> @T["Je confirme le remplacement de la configuration actuelle"]</label>
+            <span asp-validation-for="ConfirmerRemplacement" class="erreur-champ"></span>
+        </div>
+        <div class="boutons"><button type="submit">@T["Importer"]</button></div>
+    </form>
+</div>

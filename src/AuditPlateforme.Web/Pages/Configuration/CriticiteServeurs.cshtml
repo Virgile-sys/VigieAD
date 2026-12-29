@@ -1,0 +1,36 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.CriticiteServeursModel
+@using AuditPlateforme.Web.Services.Audit
+@{ ViewData["Title"] = T["Criticité serveurs de fichiers"]; }
+<partial name="_OngletsCriticite" />
+<p class="sous-titre">@T["Criticité donnée à chaque type d'autorisation NTFS à risque relevé par les agents des serveurs de fichiers."]</p>
+
+<form method="post">
+    <div class="alerte info">
+        <b>@T["Comment la criticité est calculée"]</b><br />
+        @T["Une autorisation peut cumuler plusieurs motifs : elle prend la criticité la plus haute. Score : CRITIQUE 80, ÉLEVÉE 50, MOYENNE 20."]<br />
+        @T["« Ignorer » retire le motif des anomalies et des courbes. Les changements s'appliquent au prochain scan de chaque serveur."]
+    </div>
+    <div class="carte">
+        <h2>@T["Motifs d'anomalie NTFS"]</h2>
+        <table class="compact regles">
+            <thead><tr><th>@T["Motif"]</th><th>@T["Criticité"]</th><th>@T["Par défaut"]</th></tr></thead>
+            <tbody>
+            @foreach (var m in EnregistrementNtfs.MotifsReglables)
+            {
+                <tr>
+                    <td>@T[m.Libelle]</td>
+                    <td>
+                        <select name="Choix[@m.Cle]" aria-label="@T[m.Libelle]">
+                            @foreach (var c in EnregistrementNtfs.ChoixNtfs) { <option value="@c" selected="@(Model.Choix.GetValueOrDefault(m.Cle) == c)">@(c == "" ? T["Ignorer"] : T[c])</option> }
+                        </select>
+                    </td>
+                    <td><span class="badge crit-@m.Defaut">@T[m.Defaut]</span></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <p class="aide">@T["Un groupe « très large » est par exemple Tout le monde, Utilisateurs authentifiés, Utilisateurs du domaine ou Utilisateurs (BUILTIN)."]</p>
+    </div>
+    <div class="boutons"><button type="submit">@T["Enregistrer"]</button></div>
+</form>

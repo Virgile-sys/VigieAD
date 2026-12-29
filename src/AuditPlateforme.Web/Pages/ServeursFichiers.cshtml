@@ -1,0 +1,225 @@
+@page
+@model ServeursFichiersModel
+@using AuditPlateforme.Web.Services.Audit
+@{
+    ViewData["Title"] = T["Serveurs de fichiers"];
+    ViewData["Pas"] = "jour";
+    ViewData["Large"] = false;
+    var un = Model.Selection.Count == 1;
+}
+<div class="tete-page">
+    <div>
+        <h1>@T["Serveurs de fichiers"]</h1>
+        <p class="sous-titre">@T["Permissions NTFS explicites relevées sur chaque serveur : anomalies, partages et dossiers dont les droits diffèrent de leur dossier parent."]</p>
+    </div>
+    @if (Model.Admin)
+    {
+        <div class="actions-page">
+            @if (Model.Cartes.Any(c => c.Scan is not null))
+            {
+                <form method="get" class="rapport-ntfs" title="@T["Page autonome et interactive : contenu sensible, à ne pas diffuser hors des équipes autorisées"]">
+                    <input type="hidden" name="handler" value="Rapport" />
+                    <label for="rapport-serveur">@T["Rapport HTML"]</label>
+                    <select id="rapport-serveur" name="serveur">
+                        <option value="">@T["Tous les serveurs"]</option>
+                        @foreach (var c in Model.Cartes.Where(c => c.Scan is not null)) { <option value="@c.Serveur.Nom">@c.Serveur.Nom</option> }
+                    </select>
+                    <button type="submit" class="secondaire">@T["Télécharger"]</button>
+                </form>
+            }
+            <a class="bouton" asp-page="/Configuration/Serveurs">@T["Configurer les serveurs"]</a>
+        </div>
+    }
+</div>
+
+@if (Model.Cartes.Count == 0)
+{
+    <div class="carte"><p>@T["Aucun serveur de fichiers configuré."] @if (Model.Admin) { <a asp-page="/Configuration/Serveurs">@T["Ajouter un serveur"]</a> }</p></div>
+}
+else
+{
+    <div class="carte liste-serveurs" data-recharger="@(Model.EnAttente ? "30" : null)">
+        <table class="compact table-serveurs empile">
+            <thead><tr>
+                <th>@T["Serveur"]</th><th>@T["Agent"]</th><th>@T["Dernier scan"]</th><th class="col-nb">@T["Anomalies"]</th>
+                @if (Model.Admin) { <th><span class="visuellement-cache">@T["Actions"]</span></th> }
+            </tr></thead>
+            <tbody>
+            @foreach (var c in Model.Cartes)
+            {
+                var s = c.Serveur;
+                var nb = c.Critique + c.Eleve + c.Moyen;
+                var lien = Model.Lien(serveurs: new[] { s.Nom }, partages: Array.Empty<string>());
+                <tr class="ligne-serveur" data-lien="@lien" aria-selected="@(un && Model.Selection.Contains(s.Nom) ? "true" : "false")">
+                    <td class="titre-ligne"><a href="@lien">@s.Nom</a></td>
+                    <td data-label="@T["Agent"]">
+                        @if (c.Retard) { <span class="badge attention">@(c.DernierResultat is { } dr ? T.F("Aucun résultat depuis le {0}", dr.ToLocalTime().ToString("dd/MM HH:mm")) : T["Aucun résultat reçu pour l'instant."])</span> }
+                        else if (s.ScanEtat is EtatsScan.Demande or EtatsScan.EnCours) { <span class="badge info" title="@c.EtatDetail">@c.Etat</span> }
+                        else if (s.ScanEtat == EtatsScan.Echec) { <span class="badge attention" title="@c.EtatDetail">@c.Etat</span> }
+                        else { <span class="badge @(s.AgentActif && s.AgentVersion is not null ? "ok" : s.AgentActif ? "attention" : "non")">@T[c.Mode]</span> }
+                    </td>
+                    <td data-label="@T["Dernier scan"]">@if (c.Scan is { } sc) { <span title="@T.F("{0} dossiers analysés, {1} à droits explicites, {2} partage(s)", sc.Dossiers, c.Explicites, sc.Partages.Count)">@sc.Le.ToLocalTime().ToString("g")</span> } else { <span class="aide">—</span> }</td>
+                    <td data-label="@T["Anomalies"]" class="col-nb">
+                        @if (c.Scan is null && nb == 0) { <span class="aide">—</span> }
+                        else { <strong>@nb</strong> @if (c.Scan is { Nouvelles: > 0 } n) { <span class="badge nouveau" title="@T.F("{0} nouvelle(s) anomalie(s) depuis le scan précédent", n.Nouvelles)">+@n.Nouvelles</span> } }
+                    </td>
+                    @if (Model.Admin)
+                    {
+                        <td class="actions">
+                            @if (s.AgentActif || s.CompteServiceId is not null)
+                            {
+                                <form method="post" asp-page-handler="Actualiser" asp-route-id="@s.Id">
+                                    <button type="submit" class="secondaire petit" disabled="@(!c.PeutActualiser)" title="@(c.Blocage is null ? T["Lance un scan maintenant (l'agent le prend en charge en moins de 5 minutes)"] : T.Libre(c.Blocage))">@T["Actualiser"]</button>
+                                </form>
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+            </tbody>
+        </table>
+        <p class="aide">@T["Clic sur un serveur : affiche ses dossiers ci-dessous. Le détail par criticité se lit dans les filtres."]</p>
+    </div>
+
+    @if (!Model.Admin && un && Model.Partages.Count > 0)
+    {
+        <div class="carte">
+            <h2>@T.F("Partages de {0}", Model.Selection.First())</h2>
+            <table class="compact triable tri-local">
+                <thead><tr>
+                    <th data-tri="texte">@T["Partage"]</th><th data-tri="texte">@T["Chemin sur le serveur"]</th>
+                    <th data-tri="nombre">@T["Dossiers analysés"]</th><th data-tri="nombre">@T["À droits explicites"]</th>
+                    <th data-tri="nombre">@T["Anomalies"]</th><th data-tri="nombre">@T[Criticites.Critique]</th><th data-tri="nombre">@T[Criticites.Eleve]</th><th data-tri="nombre">@T[Criticites.Moyen]</th>
+                </tr></thead>
+                <tbody>
+                @foreach (var p in Model.Partages)
+                {
+                    <tr>
+                        <td data-valeur="@p.Nom">@if (Model.Admin) { <a href="@Model.Lien(partages: new[] { p.Nom }, criticite: "")">@p.Nom</a> } else { @p.Nom }</td>
+                        <td data-valeur="@p.Chemin"><code>@p.Chemin</code></td>
+                        <td data-valeur="@p.Dossiers">@p.Dossiers</td>
+                        <td data-valeur="@p.DossiersExplicites">@p.DossiersExplicites</td>
+                        <td data-valeur="@p.Anomalies"><strong>@p.Anomalies</strong></td>
+                        <td data-valeur="@p.Critique">@if (p.Critique > 0) { <span class="badge crit-CRITIQUE">@p.Critique</span> } else { <span class="aide">0</span> }</td>
+                        <td data-valeur="@p.Eleve">@if (p.Eleve > 0) { <span class="badge crit-ELEVE">@p.Eleve</span> } else { <span class="aide">0</span> }</td>
+                        <td data-valeur="@p.Moyen">@if (p.Moyen > 0) { <span class="badge crit-MOYEN">@p.Moyen</span> } else { <span class="aide">0</span> }</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (!Model.Admin)
+    {
+        <div class="alerte info">@T["Le détail des permissions (qui a accès à quoi) est réservé aux administrateurs de la plateforme."]</div>
+    }
+    else
+    {
+        <h2 id="tableau-ntfs" class="titre-section">@T["Dossiers à droits explicites"]</h2>
+        <form method="get" class="filtres barre-ntfs" id="filtres">
+            <input type="hidden" name="f" value="true" />
+            <input type="hidden" name="Tri" value="@Model.Tri" />
+            <input type="hidden" name="Sens" value="@Model.Sens" />
+            <input type="hidden" name="Criticite" value="@Model.Criticite" />
+            @foreach (var p in Model.SelectionPartages) { <input type="hidden" name="sh" value="@p" /> }
+            <div class="ligne-ntfs">
+                <input type="search" name="Recherche" value="@Model.Recherche" maxlength="100" placeholder="@T["Rechercher un dossier, un compte ou un groupe"]" aria-label="@T["Recherche"]" class="recherche-ntfs" />
+                <button type="submit" class="secondaire">@T["Filtrer"]</button>
+                <nav class="segments" aria-label="@T["Criticité"]">
+                    @foreach (var (cr, lib) in new[] { ("", T["Toutes"]), (Criticites.Critique, T[Criticites.Critique]), (Criticites.Eleve, T[Criticites.Eleve]), (Criticites.Moyen, T[Criticites.Moyen]) })
+                    {
+                        <a href="@Model.Lien(criticite: cr)" aria-current="@((Model.Criticite ?? "") == cr ? "true" : null)">@lib <span>@Model.ParCriticite.GetValueOrDefault(cr)</span></a>
+                    }
+                    @if (Model.Tous) { <a href="@Model.Lien(criticite: "sans")" aria-current="@(Model.Criticite == "sans" ? "true" : null)">@T["Sans anomalie"] <span>@Model.ParCriticite.GetValueOrDefault("sans")</span></a> }
+                </nav>
+            </div>
+            <div class="ligne-ntfs">
+                <label class="case-filtre"><input type="checkbox" name="nv" value="true" class="auto-envoi" checked="@Model.Nouveaux" /> @T["Nouveautés seulement"] <span class="aide">(@Model.NbNouveaux)</span></label>
+                <label class="case-filtre"><input type="checkbox" name="Tous" value="true" class="auto-envoi" checked="@Model.Tous" /> @T["Afficher aussi les dossiers à droits explicites sans anomalie"]</label>
+            </div>
+            @if (Model.NomsServeurs.Count > 1)
+            {
+                <fieldset class="choix-cibles">
+                    <legend>@T["Serveurs"]</legend>
+                    @foreach (var n in Model.NomsServeurs)
+                    {
+                        <label class="puce"><input type="checkbox" class="auto-envoi" name="c" value="@n" checked="@Model.Selection.Contains(n)" /><span>@n</span></label>
+                    }
+                </fieldset>
+            }
+            else { foreach (var n in Model.Selection) { <input type="hidden" name="c" value="@n" /> } }
+            @if (un && Model.Partages.Count > 1)
+            {
+                <nav class="onglets-partages" aria-label="@T["Partages"]">
+                    <a href="@Model.Lien(partages: Array.Empty<string>())" aria-current="@(Model.SelectionPartages.Count == 0 ? "true" : null)">@T["Tous les partages"] <span>@Model.ParPartage.Values.Sum()</span></a>
+                    @foreach (var p in Model.Partages)
+                    {
+                        <a href="@Model.Lien(partages: new[] { p.Nom })" aria-current="@(Model.SelectionPartages.Count == 1 && Model.SelectionPartages.Contains(p.Nom) ? "true" : null)">@p.Nom <span>@Model.ParPartage.GetValueOrDefault(p.Nom)</span></a>
+                    }
+                </nav>
+            }
+        </form>
+
+        <div class="carte liste-ntfs">
+        @if (Model.Selection.Count == 0) { <p>@T["Cochez au moins un serveur."]</p> }
+        else if (Model.Total == 0) { <p class="vide">@T["Aucun dossier avec ces filtres."]</p> }
+        else
+        {
+            var plusieurs = Model.Selection.Count > 1;
+            string Th(string col, string libelle) => $"{libelle}{Model.Fleche(col)}";
+            string? Sort(string col) => Model.Tri != col ? null : Model.Sens == "desc" ? "descending" : "ascending";
+            <p class="aide">@T.F("{0} dossier(s) avec ces filtres", Model.Total) · @T["Clic sur un dossier : détail à droite. Flèches haut et bas : dossier suivant."]</p>
+            <table class="compact table-ntfs empile">
+                <thead><tr>
+                    <th class="col-crit" aria-sort="@Sort("criticite")"><a href="@Model.LienTri("criticite")">@Th("criticite", T["Criticité"])</a></th>
+                    <th aria-sort="@Sort("chemin")"><a href="@Model.LienTri("chemin")">@Th("chemin", T["Dossier"])</a></th>
+                    <th class="col-pb" aria-sort="@Sort("probleme")"><a href="@Model.LienTri("probleme")">@Th("probleme", T["Problème principal"])</a></th>
+                    @if (plusieurs) { <th aria-sort="@Sort("serveur")"><a href="@Model.LienTri("serveur")">@Th("serveur", T["Serveur"])</a></th> }
+                    <th class="col-nb" aria-sort="@Sort("entrees")"><a href="@Model.LienTri("entrees")">@Th("entrees", T["Droits"])</a></th>
+                </tr></thead>
+                <tbody>
+                @foreach (var d in Model.Lignes)
+                {
+                    var pire = ServeursFichiersModel.Pire(d);
+                    var id = d.Id.ToString();
+                    <tr class="ligne-dossier" data-id="@id" aria-selected="@(Model.Ouvert == id ? "true" : "false")">
+                        <td data-label="@T["Criticité"]">
+                            @if (d.CriticiteMax.Length > 0) { <span class="badge crit-@d.CriticiteMax">@T[d.CriticiteMax]</span> } else { <span class="badge ok">@T["Conforme"]</span> }
+                            @if (d.Nouvelles > 0) { <span class="badge nouveau">@T["Nouveau"]</span> }
+                        </td>
+                        <td class="objet titre-ligne"><a class="chemin-ntfs" href="@Model.LienDossier(id)" data-detail="@id" title="@d.Chemin"><bdi>@ServeursFichiersModel.CheminCourt(d)</bdi></a>
+                            @if (d.HeritageCoupe) { <span class="badge info" title="@T["Ce dossier n'hérite plus des droits de son parent : ses autorisations sont définies ici."]">@T["Héritage désactivé"]</span> }
+                        </td>
+                        <td data-label="@T["Problème principal"]">
+                            @if (pire is not null) { <div class="ligne-pb">@T[pire.Libelle]</div> } else { <span class="aide">@T["Aucune anomalie"]</span> }
+                            @if (d.Anomalies > 1) { <div class="aide">@T.F("+ {0} autre(s) anomalie(s)", d.Anomalies - 1)</div> }
+                        </td>
+                        @if (plusieurs) { <td data-label="@T["Serveur"]">@d.Serveur</td> }
+                        <td data-label="@T["Droits"]" class="col-nb">@d.Aces.Count</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            @if (Model.Pages > 1)
+            {
+                <p class="pagination">
+                    @if (Model.PageNo > 1) { <a href="@Model.Lien(Model.PageNo - 1)">‹ @T["Précédente"]</a> }
+                    <span>@T.F("Page {0} sur {1}", Model.PageNo, Model.Pages)</span>
+                    @if (Model.PageNo < Model.Pages) { <a href="@Model.Lien(Model.PageNo + 1)">@T["Suivante"] ›</a> }
+                </p>
+            }
+            <p class="par-page"><label>@T["Résultats par page"]
+                <select name="n" form="filtres" class="auto-envoi">
+                    @foreach (var t in ServeursFichiersModel.TaillesPage) { <option value="@t" selected="@(Model.ParPage == t)">@(t == 0 ? T["Tous"] : t.ToString())</option> }
+                </select></label></p>
+        }
+        </div>
+
+        <aside class="panneau-ntfs @(Model.Detail is not null ? "ouvert" : "")" id="panneau-ntfs" aria-labelledby="titre-panneau" data-erreur="@T["Détail indisponible : rechargez la page."]" tabindex="-1">
+            @if (Model.Detail is not null) { <partial name="_DetailDossierNtfs" model="Model.Detail" /> }
+        </aside>
+    }
+}
+<script src="~/js/serveurs-fichiers.js" asp-append-version="true"></script>
+<partial name="_TailleDonnees" model="@(new[] { "dossiers", "scansntfs", "comptesntfs" })" />

@@ -1,0 +1,122 @@
+@model ServeursFichiersModel.DetailDossier
+@using AuditPlateforme.Web.Services.Audit
+@* Panneau de detail d'un dossier (serveurs de fichiers) : administrateurs uniquement. Rendu dans la page (lien direct) ou charge a la demande. *@
+@{
+    var d = Model.Dossier;
+    var pire = ServeursFichiersModel.Pire(d);
+    var n = 0;
+}
+<div class="panneau-tete" data-id="@d.Id" data-lien="@Model.Lien">
+    <button type="button" class="fermer-panneau" data-fermer aria-label="@T["Fermer"]" title="@T["Fermer (Échap)"]"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+    <h2 id="titre-panneau"><code>@d.Chemin</code></h2>
+    <div class="meta-ntfs">
+        @if (d.CriticiteMax.Length > 0) { <span class="badge crit-@d.CriticiteMax">@T[d.CriticiteMax]</span> } else { <span class="badge ok">@T["Conforme"]</span> }
+        @if (d.Nouvelles > 0) { <span class="badge nouveau">@T.F("{0} nouvelle(s) anomalie(s) depuis le scan précédent", d.Nouvelles)</span> }
+        @if (d.HeritageCoupe) { <span class="badge info">@T["Héritage désactivé"]</span> }
+        <span class="aide">@d.Serveur · @T.F("{0} droit(s) explicite(s)", d.Aces.Count)</span>
+    </div>
+    <div class="boutons">
+        <span id="chemin-panneau" hidden>@d.Chemin</span>
+        <button type="button" class="secondaire petit copier" data-cible="chemin-panneau" data-ok="@T["Copié"]" data-ctrlc="@T["Texte sélectionné : Ctrl+C"]">@T["Copier le chemin"]</button>
+        <button type="button" class="secondaire petit" data-copier-lien data-ok="@T["Lien copié"]">@T["Copier le lien vers ce dossier"]</button>
+    </div>
+</div>
+
+@if (pire is not null)
+{
+    <div class="bloc-anomalie crit-bloc-@d.CriticiteMax">
+        <strong>@T[pire.Libelle]</strong>
+        @foreach (var m in pire.Motifs) { <div class="aide">@T.Libre(m)</div> }
+        @if (d.Anomalies > 1) { <div class="aide">@T.F("+ {0} autre(s) anomalie(s), signalées ci-dessous.", d.Anomalies - 1)</div> }
+    </div>
+}
+
+@if (Model.Conseil.Conseils.Count > 0)
+{
+    <h3>@T["Action conseillée"]</h3>
+    <div class="conseil-ntfs">
+        <ul>
+            @foreach (var c in Model.Conseil.Conseils)
+            {
+                <li>@T.Libre(c.Texte) @if (c.Effet is not null) { <div class="aide">@T.Libre(c.Effet)</div> }</li>
+            }
+        </ul>
+        @if (Model.Conseil.Script is { } script)
+        {
+            <div class="commande-ntfs">
+                <div class="commande-tete"><span>@T.F("PowerShell, à lancer par un administrateur sur {0}", d.Serveur)</span>
+                    <button type="button" class="secondaire petit copier" data-cible="script-ntfs" data-ok="@T["Copié"]" data-ctrlc="@T["Texte sélectionné : Ctrl+C"]">@T["Copier"]</button></div>
+                <pre id="script-ntfs">@script</pre>
+            </div>
+            <p class="aide">@T["La première commande sauvegarde les droits actuels du dossier ; la dernière ligne, en commentaire, les restaure. Les corrections à vérifier d'abord sont en commentaire. VigieAD n'exécute jamais ces commandes."]</p>
+        }
+    </div>
+}
+
+<h3>@T["Par rapport au dossier parent"]</h3>
+<div class="parent-ntfs">
+    <p>
+        @if (Model.Parent is { } p)
+        {
+            @T["Droits hérités de"] <a href="@Model.Lien.Replace("d=" + Uri.EscapeDataString(d.Id.ToString()), "d=" + Uri.EscapeDataString(p.Id.ToString()))" data-detail="@p.Id"><code>@ServeursFichiersModel.CheminCourt(p)</code></a>
+            @if (!Model.ParentDirect) { <span class="aide">@T["(les dossiers intermédiaires n'ont pas de droit explicite)"]</span> }
+        }
+        else if (!Model.CheminCourt.Contains('\\')) { @T["Racine du partage : tous ses droits sont définis ici."] }
+        else { @T["Aucun dossier au-dessus n'a de droit explicite : les autres droits viennent de la racine du partage."] }
+    </p>
+    <p class="aide">@(d.HeritageCoupe ? T["Héritage désactivé : les droits du dossier parent ne s'appliquent plus ici. Seuls les droits ci-dessous et ceux recopiés lors de la coupure comptent."] : T["Les droits ci-dessous s'ajoutent à ceux hérités du dossier parent."])</p>
+</div>
+
+<h3>@T["Droits ajoutés sur ce dossier"]</h3>
+@if (d.Aces.Count == 0) { <p class="aide">@T["Héritage désactivé sans nouveau droit : les droits sont recopiés du parent."]</p> }
+<ul class="aces-ntfs">
+    @foreach (var (a, v) in Model.Entrees)
+    {
+        n++;
+        var membres = v.Info is { Type: "Groupe" } || v.Special is not null;
+        var type = v.Type switch { "Groupe" => "groupe", "Utilisateur" => "utilisateur", "Ordinateur" => "ordinateur", "Inconnu" => "inconnu", _ => a.Compte.Contains('\\') ? "groupe" : "inconnu" };
+        <li class="@(a.Criticite.Length > 0 ? "en-anomalie" : "")">
+            <span class="icone-compte icone-@type" aria-hidden="true">
+                @if (type == "utilisateur") { <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6z" /></svg> }
+                else if (type == "ordinateur") { <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="1" /><path d="M8 20h8M12 16v4" /></svg> }
+                else if (type == "inconnu") { <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.5" /></svg> }
+                else { <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="8" cy="9" r="3" /><circle cx="16" cy="9" r="3" /><path d="M1 20c0-3 3-5 7-5s7 2 7 5zM14 15c4 0 9 1 9 5h-7c0-2-1-4-2-5z" /></svg> }
+            </span>
+            <div class="compte-ntfs">
+                @if (membres)
+                {
+                    <span class="nom-ntfs avec-membres" tabindex="0" data-membres="membres-@n" aria-describedby="membres-@n">@T.Libre(v.Nom)</span>
+                    <div class="membres-ntfs" id="membres-@n" role="tooltip" hidden>
+                        <strong>@T.Libre(v.Nom)</strong>
+                        @if (v.Special is not null) { <div class="aide">@T.Libre(v.Special)</div> }
+                        else if (v.Info is { } g)
+                        {
+                            if (g.TousLesComptes) { <div class="aide">@T.F("Tous les comptes du domaine {0} : {1}", g.Domaine, g.Total)</div> }
+                            else
+                            {
+                                <div class="aide">@(g.Tronque ? T.F("Liste tronquée à {0} comptes (directs et imbriqués)", g.Total) : T.F("{0} compte(s), membres directs et imbriqués", g.Total))</div>
+                                @if (g.Membres.Count > 0)
+                                {
+                                    <ul>@foreach (var m in g.Membres) { <li><span>@(m.NomAffiche ?? m.Identifiant)@if (!m.Actif) { <small class="desactive"> · @T["désactivé"]</small> }</span><small>@m.Identifiant</small></li> }</ul>
+                                }
+                                @if (g.SousGroupes.Count > 0) { <div class="aide">@T["Groupes imbriqués :"] @string.Join(", ", g.SousGroupes)</div> }
+                            }
+                            <div class="aide">@T.F("Lu dans l'annuaire lors de l'audit du domaine, le {0}", g.Le.ToLocalTime().ToString("g"))</div>
+                        }
+                    </div>
+                }
+                else { <span class="nom-ntfs">@T.Libre(v.Nom)</span> }
+                @if (a.Nouveau) { <span class="badge nouveau">@T["Nouveau"]</span> }
+                @if (v.Sid is not null) { <div class="sid-ntfs"><code>@v.Sid</code></div> }
+                @if (v.Info is { Type: "Utilisateur" or "Ordinateur", Actif: false }) { <div class="aide">@T["Compte désactivé"]</div> }
+            </div>
+            <div class="droit-ntfs" title="@a.Droits">@if (a.Type == "Deny") { <strong class="refus">@T["Refuser"]</strong> } @T[EnregistrementNtfs.DroitsLisibles(a.Droits)]</div>
+            @if (v.Explication is not null) { <div class="explication-ntfs @(v.Alerte ? "alerte-sid" : "")">@T.Libre(v.Explication)</div> }
+            @if (a.Criticite.Length > 0)
+            {
+                <div class="analyse-ntfs"><span class="badge crit-@a.Criticite">@T[a.Criticite]</span> <strong>@T[a.Libelle]</strong>
+                    @foreach (var m in a.Motifs) { <div class="aide">@T.Libre(m)</div> }</div>
+            }
+        </li>
+    }
+</ul>

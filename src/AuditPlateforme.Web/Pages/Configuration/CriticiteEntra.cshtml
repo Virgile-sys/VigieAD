@@ -1,0 +1,47 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.CriticiteEntraModel
+@using AuditPlateforme.Web.Services.Audit
+@{ ViewData["Title"] = T["Criticité Entra ID"]; }
+<partial name="_OngletsCriticite" />
+<p class="sous-titre">@T["Points ajoutés au score des comptes Microsoft Entra ID pour chaque constat, et seuils qui donnent la criticité."]</p>
+
+<form method="post">
+    <div asp-validation-summary="ModelOnly" class="alerte erreur"></div>
+    <div class="alerte info">
+        <b>@T["Comment la criticité est calculée"]</b><br />
+        @T["1. Score = somme des points des constats du compte, plafonnée à 100."]<br />
+        @T["2. Le score donne la criticité selon les seuils ci-dessous (0 = aucun seuil)."]<br />
+        @T["3. Toujours CRITIQUE, quel que soit le score : administrateur sans aucune méthode MFA, invité titulaire d'un rôle d'administration. Ces deux règles ne se désactivent pas."]<br />
+        @T["Les seuils « inactif » et « obsolète » sont ceux de l'onglet Criticité utilisateurs. Les changements s'appliquent au prochain audit."]
+    </div>
+    <div class="carte">
+        <h2>@T["Seuils de criticité"]</h2>
+        <div class="formulaire">
+            <div><label for="SeuilCritique">@T["CRITIQUE à partir de"]</label><input id="SeuilCritique" name="SeuilCritique" type="number" min="0" max="100" value="@Model.SeuilCritique" class="nombre-court" /></div>
+            <div><label for="SeuilEleve">@T["ÉLEVÉE à partir de"]</label><input id="SeuilEleve" name="SeuilEleve" type="number" min="0" max="100" value="@Model.SeuilEleve" class="nombre-court" /></div>
+            <div><label for="SeuilMoyen">@T["MOYENNE à partir de"]</label><input id="SeuilMoyen" name="SeuilMoyen" type="number" min="0" max="100" value="@Model.SeuilMoyen" class="nombre-court" /></div>
+        </div>
+    </div>
+    <div class="carte">
+        <h2>@T["Points par constat"]</h2>
+        <table class="compact regles">
+            <thead><tr><th>@T["Constat"]</th><th>@T["Points ajoutés au score"]</th><th>@T["Par défaut"]</th></tr></thead>
+            <tbody>
+            @foreach (var r in CollecteEntra.ReglesPoints)
+            {
+                <tr>
+                    <td>@T[r.Libelle]</td>
+                    <td><input type="number" name="Points[@r.Cle]" value="@Model.Points.GetValueOrDefault(r.Cle, r.Defaut)" min="0" max="100" class="nombre-court" aria-label="@T[r.Libelle]" /></td>
+                    <td>@r.Defaut</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <div class="boutons">
+        <button type="submit">@T["Enregistrer"]</button>
+    </div>
+</form>
+<form method="post" asp-page-handler="Defaut" data-confirmer="@T["Rétablir les points et seuils par défaut ?"]" class="espace-haut">
+    <button type="submit" class="secondaire">@T["Rétablir les valeurs par défaut"]</button>
+</form>

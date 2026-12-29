@@ -1,0 +1,122 @@
+@page
+@model AuditPlateforme.Web.Pages.Suivi.ExportLogsModel
+@{
+    ViewData["Title"] = T["Export logs"];
+    string Libelle(string t) => t switch
+    {
+        DestinationLogs.Https => T["HTTPS (chiffré, conseillé)"],
+        DestinationLogs.TcpTls => T["TCP chiffré (TLS)"],
+        DestinationLogs.Tcp => T["TCP non chiffré"],
+        _ => T["UDP non chiffré"],
+    };
+    string Date(DateTime? d) => d is { } x ? x.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss") : T["jamais"];
+}
+<partial name="_OngletsJournal" />
+<p class="sous-titre">@T["Envoie chaque nouvelle entrée du journal vers Graylog (GELF) et/ou un serveur Syslog. Seules les entrées écrites après l'activation partent ; le journal de VigieAD reste complet."]</p>
+
+@foreach (var id in AuditPlateforme.Web.Pages.Suivi.ExportLogsModel.Formats)
+{
+    var v = Model.Vues[id];
+    var d = v.Reglages;
+    var saisie = Model.ResultatId == id && !Model.ResultatSucces && Model.Resultat is not null && Request.Method == "POST";
+    // Apres un refus, les valeurs saisies sont reaffichees (jamais la valeur de l'en-tete).
+    var hote = saisie ? Model.Hote : d.Hote;
+    var port = saisie ? Model.Port : d.Port;
+    var transport = saisie && DestinationLogs.Transports(id).Contains(Model.Transport ?? "") ? Model.Transport! : d.Transport;
+    var nomEnTete = saisie ? Model.EnTeteNom : d.EnTeteNom;
+    var empreinte = saisie ? Model.Empreinte : d.Empreinte;
+    var facilite = saisie ? Model.Facilite : d.Facilite;
+    var gelf = id == DestinationLogs.Gelf;
+    var chiffre = transport is DestinationLogs.Https or DestinationLogs.TcpTls;
+    <div class="carte" id="@id">
+        <h2>@(gelf ? T["GELF (Graylog)"] : T["Syslog"])
+            @if (d.Active) { <span class="badge ok">@T["Activé"]</span> } else { <span class="badge non">@T["Désactivé"]</span> }
+        </h2>
+        @if (d.Active && !d.Chiffre)
+        {
+            <div class="alerte attention">@T["Envoi non chiffré : le contenu du journal (comptes, adresses IP, noms de serveurs) circule en clair sur le réseau et peut être lu ou modifié en chemin. Préférez un mode chiffré."]</div>
+        }
+        @if (d.Active)
+        {
+            <dl class="details">
+                <dt>@T["Dernier envoi réussi"]</dt><dd>@Date(v.Etat.DernierSucces)</dd>
+                <dt>@T["En attente"]</dt><dd>@v.EnAttente</dd>
+                <dt>@T["Envoyées"]</dt><dd>@v.Etat.Envoyes</dd>
+                <dt>@T["Abandonnées"]</dt><dd>@v.Etat.Abandonnes</dd>
+                @if (v.Etat.EnEchecDepuis is { } ee)
+                {
+                    <dt>@T["En échec depuis"]</dt><dd>@Date(ee)</dd>
+                    <dt>@T["Dernière erreur"]</dt><dd>@T.Libre(v.Etat.DerniereErreur)</dd>
+                }
+            </dl>
+        }
+        @if (Model.ResultatId == id && Model.Resultat is not null)
+        {
+            <div class="alerte @(Model.ResultatSucces ? "succes" : "erreur")" role="status">@T.Libre(Model.Resultat)</div>
+        }
+        <form method="post" class="formulaire" data-export-logs data-format="@id">
+            <input type="hidden" name="Id" value="@id" />
+            <label class="case"><input type="checkbox" name="Active" value="true" checked="@d.Active" /> @T["Activer l'export"]</label>
+            <div>
+                <label for="hote-@id">@T["Adresse du serveur"]</label>
+                <input id="hote-@id" name="Hote" type="text" value="@hote" maxlength="253" placeholder="graylog.contoso.local" autocomplete="off" spellcheck="false" />
+                <div class="aide">@T["Nom DNS ou adresse IPv4. Pour un mode chiffré, le nom doit figurer dans le certificat du serveur."]</div>
+            </div>
+            <div>
+                <label for="transport-@id">@T["Mode d'envoi"]</label>
+                <select id="transport-@id" name="Transport" data-transport>
+                    @foreach (var t in DestinationLogs.Transports(id))
+                    {
+                        <option value="@t" selected="@(t == transport)" data-port="@DestinationLogs.PortDefaut(id, t)" data-chiffre="@((t is DestinationLogs.Https or DestinationLogs.TcpTls) ? "1" : "0")">@Libelle(t)</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label for="port-@id">@T["Port"]</label>
+                <input id="port-@id" name="Port" type="number" min="1" max="65535" value="@port" data-port />
+                <div class="aide">@(gelf ? T["12201 par défaut. Le même que l'entrée créée dans Graylog."] : T["6514 en TCP chiffré, 514 sinon. Le même que l'entrée créée dans Graylog."])</div>
+            </div>
+            @if (!gelf)
+            {
+                <div>
+                    <label for="facilite-@id">@T["Facilité"]</label>
+                    <select id="facilite-@id" name="Facilite">
+                        <option value="13" selected="@(facilite == 13)">13 - log audit (@T["conseillé"])</option>
+                        <option value="10" selected="@(facilite == 10)">10 - authpriv</option>
+                        @for (var f = 16; f <= 23; f++) { <option value="@f" selected="@(facilite == f)">@f - local@(f - 16)</option> }
+                    </select>
+                </div>
+            }
+            else
+            {
+                <div data-si-https hidden="@(transport != DestinationLogs.Https)">
+                    <label for="entete-@id">@T["En-tête d'authentification (facultatif)"]</label>
+                    <input id="entete-@id" name="EnTeteNom" type="text" value="@nomEnTete" maxlength="64" placeholder="Authorization" autocomplete="off" spellcheck="false" />
+                    <label for="valeur-@id">@T["Valeur de l'en-tête"]</label>
+                    <input id="valeur-@id" name="EnTeteValeur" type="password" maxlength="2048" autocomplete="new-password" />
+                    <div class="aide">@(v.EnTeteEnregistre ? T["Une valeur est enregistrée (chiffrée, jamais réaffichée). Laisser vide pour conserver la valeur actuelle ; elle doit être ressaisie si l'adresse, le port ou le mode change."] : T["Exemple : Authorization et « Bearer » suivi du jeton, si un proxy protège l'entrée Graylog. Valeur chiffrée dans la base."])</div>
+                </div>
+            }
+            <div data-si-chiffre hidden="@(!chiffre)">
+                <label for="empreinte-@id">@T["Empreinte SHA-256 du certificat (facultatif)"]</label>
+                <input id="empreinte-@id" name="Empreinte" type="text" value="@empreinte" maxlength="100" autocomplete="off" spellcheck="false" />
+                <div class="aide">@T["Laisser vide : le certificat est vérifié par Windows (chaîne approuvée, nom, dates), une PKI interne convient. Une empreinte remplace cette vérification, pour un certificat auto-signé."]</div>
+            </div>
+            <div data-si-clair hidden="@chiffre">
+                <label class="case"><input type="checkbox" name="ConfirmerNonChiffre" value="true" checked="@(d.Active && !d.Chiffre)" /> @T["J'accepte que le journal circule en clair sur le réseau"]</label>
+            </div>
+            <div class="boutons">
+                <button type="submit" asp-page-handler="Enregistrer">@T["Enregistrer"]</button>
+                <button type="submit" class="secondaire" asp-page-handler="Tester">@T["Envoyer un message de test"]</button>
+            </div>
+            <p class="aide">@T["Le test utilise les valeurs saisies sans les enregistrer. Un test réussi signifie que le serveur a accepté la connexion : vérifiez ensuite dans Graylog que le message est bien arrivé (en UDP, une perte ne se voit pas)."]</p>
+        </form>
+    </div>
+}
+
+<div class="carte">
+    <h2>@T["À préparer dans Graylog"]</h2>
+    <p>@T["System > Inputs, puis « GELF HTTP » ou « Syslog TCP », avec TLS activé et le même port. Laisser « Enable Bulk Receiving » décoché. Pour GELF TCP, laisser « Null frame delimiter » coché ; pour Syslog TCP, le laisser décoché."]</p>
+    <p class="aide">@T["Chaque message porte les champs vigiead_event_code (code stable, pour les filtres et alertes), vigiead_event_category, vigiead_event_outcome, vigiead_user, vigiead_source_ip, vigiead_action et vigiead_detail. Aucun mot de passe ni secret n'est écrit au journal."]</p>
+    <p class="aide">@T["Si le serveur est injoignable, VigieAD continue normalement : les entrées attendent dans la base (50 000 au plus par destination), les essais reprennent de plus en plus espacés, et un bandeau prévient les administrateurs."]</p>
+</div>

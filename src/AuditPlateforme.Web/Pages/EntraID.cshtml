@@ -1,0 +1,217 @@
+@page
+@model EntraIDModel
+@{
+    ViewData["Title"] = T["Entra ID"];
+    ViewData["Pas"] = Model.Pas;
+    ViewData["Large"] = true;
+    var r = Model.Resume;
+    var p = Model.P;
+}
+<h1>@T["Entra ID"]</h1>
+<p class="sous-titre">@T["Anomalies des comptes Microsoft Entra ID relevées lors du dernier audit : MFA, rôles d'administration, comptes dormants, invités et écarts avec l'AD local."]</p>
+
+@if (Model.Locataire == "" || r.Total == 0)
+{
+    <div class="carte">
+        @if (p.AuditEntraClientId == "")
+        {
+            <p><b>@T["Aucune connexion à Microsoft Entra ID."]</b> @T["Connectez VigieAD à votre locataire Microsoft pour afficher ici les comptes, leurs anomalies et leur évolution."]</p>
+            @if (Model.Admin)
+            {
+                <p><a class="bouton" asp-page="/Configuration/EntraID">@T["Configurer la connexion Entra ID"]</a></p>
+                <p class="aide">@T["La connexion se fait depuis le navigateur du serveur, avec un compte administrateur Microsoft."]</p>
+            }
+            else
+            {
+                <p class="aide">@T["Demandez à un administrateur de VigieAD de configurer la connexion."]</p>
+            }
+        }
+        else
+        {
+            <p>@T["Aucun compte pour l'instant : la liste est relevée à chaque audit. Lancez un audit depuis la page Audits ou attendez l'audit planifié."]</p>
+        }
+    </div>
+}
+else
+{
+    @if (p.AuditEntraConnexionsDisponibles == false || p.AuditEntraMfaDisponible == false)
+    {
+        <div class="alerte attention">
+            @if (p.AuditEntraConnexionsDisponibles == false) { <div>@T["Dates de dernière connexion indisponibles (licence Entra ID P1 ou P2 requise) : les comptes dormants ne sont pas détectés."]</div> }
+            @if (p.AuditEntraMfaDisponible == false) { <div>@T["État du MFA indisponible (licence Entra ID P1 ou P2 requise) : les comptes sans MFA ne sont pas détectés."]</div> }
+        </div>
+    }
+    @if (p.AuditEntraLicencesDisponibles == false || p.AuditEntraTypesBoiteDisponibles == false)
+    {
+        <div class="alerte attention">
+            @if (p.AuditEntraLicencesDisponibles == false) { <div>@T["Noms des licences indisponibles : l'application d'audit n'a pas l'autorisation LicenseAssignment.Read.All."]</div> }
+            @if (p.AuditEntraTypesBoiteDisponibles == false) { <div>@T["Types de boîte aux lettres indisponibles : l'application d'audit n'a pas l'autorisation MailboxSettings.Read."]</div> }
+            @if (Model.Admin) { <div><a asp-page="/Configuration/EntraID">@T["Mettre à jour les autorisations"]</a></div> }
+        </div>
+    }
+    <div class="grille compteurs">
+        <a class="tuile" href="@Url.Page("/EntraID", new { Tous = true })"><div class="libelle">@T["Comptes"]</div><div class="nombre">@r.Total</div><div class="evolution">@T.F("dont {0} activés", r.Actifs)</div></a>
+        <a class="tuile" href="@Url.Page("/EntraID", new { Tous = true, Type = "admins" })"><div class="libelle">@T["Administrateurs"]</div><div class="nombre">@r.Admins</div><div class="evolution">@T["comptes activés"]</div></a>
+        <a class="tuile" href="@Url.Page("/EntraID", new { Tous = true, Type = "invites" })"><div class="libelle">@T["Invités"]</div><div class="nombre">@r.Invites</div><div class="evolution">@T["comptes activés"]</div></a>
+        @if (p.AuditEntraMfaDisponible != false) { <a class="tuile" href="@Url.Page("/EntraID", new { Tous = true, Mfa = "sans" })"><div class="libelle">@T["Sans MFA"]</div><div class="nombre">@r.SansMfa</div><div class="evolution">@T["comptes activés"]</div></a> }
+        @if (p.AuditEntraConnexionsDisponibles != false) { <a class="tuile" href="@Url.Page("/EntraID", new { Tous = true, Etat = "dormants" })"><div class="libelle">@T["Dormants"]</div><div class="nombre">@r.Dormants</div><div class="evolution">@T["inactifs, obsolètes ou jamais utilisés"]</div></a> }
+        @if (r.Ressources > 0) { <a class="tuile" href="@Url.Page("/EntraID", new { Tous = true, Etat = "ouvertes" })"><div class="libelle">@T["Boîtes partagées et salles"]</div><div class="nombre">@r.Ressources</div><div class="evolution">@T.F("dont {0} avec connexion autorisée", r.RessourcesOuvertes)</div></a> }
+    </div>
+
+    @if (Model.AnomaliesLocataire.Count > 0)
+    {
+        <div class="carte">
+            <h2>@T.F("Locataire « {0} »", Model.Locataire)</h2>
+            @foreach (var a in Model.AnomaliesLocataire.OrderByDescending(a => a.Score))
+            {
+                <p><span class="badge crit-@a.Criticite">@T[a.Criticite]</span> @T.Libre(a.Raisons)</p>
+            }
+        </div>
+    }
+
+    @if (Model.Courbe is { } g)
+    {
+        <div class="carte">
+            <div class="entete-carte">
+                <h2>@T["Évolution des anomalies"]</h2>
+                <form method="get" class="pas">
+                    @foreach (var c in Model.CritChoisies) { <input type="hidden" name="k" value="@c" /> }
+                    <select name="Pas" class="auto-envoi" aria-label="@T["Pas"]">
+                        @foreach (var x in AuditPlateforme.Web.Services.Courbes.Pas) { <option value="@x" selected="@(Model.Pas == x)">@T[x == "jour" ? "Par jour" : x == "semaine" ? "Par semaine" : "Par mois"]</option> }
+                    </select>
+                </form>
+            </div>
+            <partial name="_Graphique" model="g" />
+        </div>
+    }
+
+    @if (!Model.Admin)
+    {
+        <div class="carte"><p>@T["Le détail des comptes (noms, rôles, méthodes MFA) est réservé aux administrateurs de VigieAD."]</p>
+            <p>@foreach (var c in EntraIDModel.ToutesCriticites.Where(c => r.ParCriticite[c] > 0)) { <span class="badge crit-@c">@T[c] : @r.ParCriticite[c]</span> @(" ") }</p>
+        </div>
+    }
+    else
+    {
+    <form method="get" class="filtres" id="filtres">
+        <input type="hidden" name="Tri" value="@Model.Tri" />
+        <input type="hidden" name="Sens" value="@Model.Sens" />
+        @if (Model.Pas != "jour") { <input type="hidden" name="Pas" value="@Model.Pas" /> }
+        <label>@T["Type"]
+            <select name="Type" class="auto-envoi">
+                <option value="">@T["Tous"]</option>
+                <option value="membres" selected="@(Model.Type == "membres")">@T["Membres"]</option>
+                <option value="utilisateurs" selected="@(Model.Type == "utilisateurs")">@T["Utilisateurs (hors boîtes partagées et salles)"]</option>
+                <option value="partagees" selected="@(Model.Type == "partagees")">@T["Boîtes partagées"]</option>
+                <option value="salles" selected="@(Model.Type == "salles")">@T["Salles et équipements"]</option>
+                <option value="invites" selected="@(Model.Type == "invites")">@T["Invités"]</option>
+                <option value="admins" selected="@(Model.Type == "admins")">@T["Administrateurs"]</option>
+                <option value="synchronises" selected="@(Model.Type == "synchronises")">@T["Synchronisés depuis l'AD"]</option>
+                <option value="cloud" selected="@(Model.Type == "cloud")">@T["Comptes cloud"]</option>
+            </select>
+        </label>
+        <label>@T["État"]
+            <select name="Etat" class="auto-envoi">
+                <option value="">@T["Tous"]</option>
+                <option value="actifs" selected="@(Model.Etat == "actifs")">@T["Actif"]</option>
+                <option value="dormants" selected="@(Model.Etat == "dormants")">@T["Dormants (inactifs, obsolètes, jamais utilisés)"]</option>
+                <option value="jamais" selected="@(Model.Etat == "jamais")">@T["Jamais utilisé"]</option>
+                <option value="desactives" selected="@(Model.Etat == "desactives")">@T["Connexion bloquée"]</option>
+                <option value="ouvertes" selected="@(Model.Etat == "ouvertes")">@T["Boîtes partagées et salles avec connexion autorisée"]</option>
+                <option value="urgence" selected="@(Model.Etat == "urgence")">@T["Compte d'urgence"]</option>
+            </select>
+        </label>
+        <label>MFA
+            <select name="Mfa" class="auto-envoi">
+                <option value="">@T["Tous"]</option>
+                <option value="sans" selected="@(Model.Mfa == "sans")">@T["Aucun"]</option>
+                <option value="faible" selected="@(Model.Mfa == "faible")">@T["Faible (SMS, appel, courriel)"]</option>
+                <option value="fort" selected="@(Model.Mfa == "fort")">@T["Renforcé"]</option>
+            </select>
+        </label>
+        <label>@T["Recherche"]
+            <input type="text" name="Recherche" value="@Model.Recherche" maxlength="100" placeholder="@T["UPN, nom, rôle, licence"]" />
+        </label>
+        <div class="boutons">
+            <button type="submit" class="secondaire">@T["Filtrer"]</button>
+            @if (Model.Total > 0)
+            {
+                <a class="bouton secondaire" href="@Model.Lien(handler: "Csv")">@T["Exporter (CSV)"]</a>
+                <a class="bouton secondaire" href="@Model.Lien(handler: "Html")" title="@T["Page autonome à transmettre, qui contient aussi le CSV"]">@T["Exporter (HTML)"]</a>
+            }
+        </div>
+        <fieldset class="choix-cibles">
+            <legend>@T["Criticité"]</legend>
+            @foreach (var c in EntraIDModel.ToutesCriticites)
+            {
+                <label class="puce"><input type="checkbox" class="auto-envoi" name="k" value="@c" checked="@Model.CritChoisies.Contains(c)" /><span>@T[c] (@r.ParCriticite[c])</span></label>
+            }
+        </fieldset>
+    </form>
+
+    <div class="carte">
+        @{ string Th(string col, string libelle) => $"{libelle}{Model.Fleche(col)}"; }
+        <p class="aide">@T.F("{0} résultat(s) avec ces filtres", Model.Total)@if (Model.CollecteLe is { } d) { <span> · @T.F("audit du {0}", d.ToLocalTime().ToString("g"))</span> }</p>
+        <table class="compact triable empile">
+            <thead><tr>
+                <th><a href="@Model.LienTri("criticite")">@Th("criticite", T["Criticité"])</a></th>
+                <th><a href="@Model.LienTri("upn")">@Th("upn", "UPN")</a></th>
+                <th><a href="@Model.LienTri("nom")">@Th("nom", T["Nom affiché"])</a></th>
+                <th><a href="@Model.LienTri("type")">@Th("type", T["Type"])</a></th>
+                <th><a href="@Model.LienTri("etat")">@Th("etat", T["État"])</a></th>
+                <th><a href="@Model.LienTri("connexion")">@Th("connexion", T["Dernière connexion"])</a></th>
+                <th><a href="@Model.LienTri("mfa")">@Th("mfa", "MFA")</a></th>
+                <th><a href="@Model.LienTri("roles")">@Th("roles", T["Rôles"])</a></th>
+                <th><a href="@Model.LienTri("licences")">@Th("licences", T["Licences"])</a></th>
+                <th><a href="@Model.LienTri("score")">@Th("score", T["Score"])</a></th>
+                <th></th>
+            </tr></thead>
+            <tbody>
+            @foreach (var x in Model.Lignes)
+            {
+                var mfa = EntraIDModel.LibelleMfa(x);
+                <tr>
+                    <td data-label="@T["Criticité"]"><span class="badge crit-@x.Criticite">@T[x.Criticite]</span></td>
+                    <td class="titre-ligne"><code>@x.Upn</code>@if (x.Urgence) { <span class="badge">@T["urgence"]</span> }</td>
+                    <td data-label="@T["Nom affiché"]">@(x.NomAffiche ?? "–")</td>
+                    <td data-label="@T["Type"]">@T[EntraIDModel.TypeCompte(x)]</td>
+                    <td data-label="@T["État"]"><span class="etat etat-@EntraIDModel.ClasseEtat(x)">@T[EntraIDModel.LibelleEtat(x)]</span></td>
+                    <td data-label="@T["Dernière connexion"]">@(x.Usage == "Inconnu" ? T["indisponible (licence)"] : x.DerniereConnexion?.ToLocalTime().ToString("d") ?? T["Jamais"])</td>
+                    <td data-label="MFA">@if (AuditPlateforme.Web.Services.Audit.CollecteEntra.EstRessource(x)) { <span>–</span> } else {<span class="badge @(mfa switch { "Aucun" => "crit-CRITIQUE", "Faible" => "crit-MOYEN", "Renforcé" => "ok", _ => "" })">@T[mfa]</span>}</td>
+                    <td data-label="@T["Rôles"]">@(x.Roles.Count == 0 ? "–" : string.Join(", ", x.Roles.Select(r => T[r])))</td>
+                    <td data-label="@T["Licences"]">@(x.Licences.Count > 0 ? string.Join(", ", x.Licences) : x.Licencie ? T["Oui"] : "–")</td>
+                    <td data-label="@T["Score"]">@x.Score</td>
+                    <td>
+                        <details class="fiche">
+                            <summary>@T["Détails"]</summary>
+                            <dl class="details">
+                                @if (!string.IsNullOrEmpty(x.Raisons)) { <dt>@T["Raisons"]</dt><dd>@T.Libre(x.Raisons)</dd> }
+                                @if (x.MethodesMfa.Count > 0) { <dt>@T["Méthodes MFA"]</dt><dd>@string.Join(", ", x.MethodesMfa)</dd> }
+                                @if (x.Synchronise) { <dt>@T["Compte AD"]</dt><dd><code>@(x.DomaineAD is null ? "" : x.DomaineAD + "\\")@x.IdentifiantAD</code></dd> }
+                                <dt>@T["Créé le"]</dt><dd>@(x.Cree?.ToLocalTime().ToString("d") ?? "–")</dd>
+                                @if (!x.Synchronise && !x.Invite) { <dt>@T["Mot de passe changé le"]</dt><dd>@(x.MdpChange?.ToLocalTime().ToString("d") ?? "–")</dd> }
+                                @if (x.Invite && x.EtatInvitation is { } ei) { <dt>@T["Invitation"]</dt><dd>@T[ei == "PendingAcceptance" ? "en attente" : ei == "Accepted" ? "acceptée" : ei]</dd> }
+                            </dl>
+                        </details>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        @if (Model.Pages > 1)
+        {
+            <p class="pagination">
+                @if (Model.PageNo > 1) { <a href="@Model.Lien(Model.PageNo - 1)">‹ @T["Précédente"]</a> }
+                <span>@T.F("Page {0} sur {1}", Model.PageNo, Model.Pages)</span>
+                @if (Model.PageNo < Model.Pages) { <a href="@Model.Lien(Model.PageNo + 1)">@T["Suivante"] ›</a> }
+            </p>
+        }
+        <p class="par-page"><label>@T["Résultats par page"]
+            <select name="n" form="filtres" class="auto-envoi">
+                @foreach (var n in EntraIDModel.TaillesPage) { <option value="@n" selected="@(Model.ParPage == n)">@(n == 0 ? T["Tous"] : n.ToString())</option> }
+            </select>
+        </label></p>
+    </div>
+    }
+}
+<partial name="_TailleDonnees" model="@(new[] { "comptesentra" })" />

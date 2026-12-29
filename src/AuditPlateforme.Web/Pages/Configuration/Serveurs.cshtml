@@ -1,0 +1,249 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.ServeursModel
+@{ ViewData["Title"] = T["Serveurs NTFS"]; }
+<h1>@T["Serveurs NTFS"]</h1>
+<p class="sous-titre">@T["Les permissions NTFS explicites de chaque chemin sont auditées tous les jours, de préférence par l'agent local installé sur le serveur."] <a asp-page="/ServeursFichiers">@T["Voir les résultats"]</a></p>
+
+@if (Model.ScriptAgent is not null && Model.ServeurAgent is { } sa)
+{
+    <div class="carte">
+        <h2>@T.F("Script d'installation de l'agent pour {0}", sa.Nom)</h2>
+        <div class="alerte attention">@T.F("Ce script contient un code d'inscription à usage unique, valable jusqu'au {0}. Traitez-le comme un mot de passe : ne l'envoyez pas par mail, ne l'enregistrez pas, collez-le directement sur le serveur puis fermez la fenêtre.", sa.InscriptionExpire?.ToLocalTime().ToString("g") ?? "")</div>
+        <ol>
+            <li>@T.F("Ouvrez une session sur {0}, puis PowerShell en administrateur.", sa.Nom)</li>
+            <li>@T["Collez le script : il vérifie le lien avec la plateforme, s'inscrit, installe l'agent dans un dossier modifiable seulement par les administrateurs et SYSTEM, puis crée la tâche planifiée (sous SYSTEM, sans compte créé ni droit local modifié) qui contacte la plateforme toutes les 5 minutes. Un agent d'une version précédente se retire d'abord avec le bloc « Retirer l'agent » ci-dessous."]</li>
+            <li>@T["Le premier scan démarre dans la minute ; les résultats arrivent dans Serveurs de fichiers à la fin du scan."]</li>
+        </ol>
+        <p class="aide">@T.F("Prérequis réseau : le serveur doit joindre {0} en HTTPS (TCP 443) et résoudre ce nom DNS.", Model.AdresseSite)</p>
+        <p class="aide">@T["Prérequis système : Windows Server 2008 R2 SP1 ou plus récent, avec Windows PowerShell 5.1 et .NET Framework 4.5.2 ou plus. Le script les vérifie avant toute modification et indique la marche à suivre s'il en manque un."]</p>
+        <div class="boutons"><button type="button" class="secondaire copier" data-cible="script-agent" data-ok="@T["Copié"]" data-ctrlc="@T["Texte sélectionné : Ctrl+C"]">@T["Copier le script"]</button></div>
+        <pre class="code bloc" id="script-agent">@Model.ScriptAgent</pre>
+    </div>
+}
+
+<div class="carte">
+    @if (Model.Serveurs.Count == 0) { <p class="vide">@T["Aucun serveur configuré."]</p> }
+    else
+    {
+        <table>
+            <thead><tr><th>@T["Serveur"]</th><th>@T["Chemins audités"]</th><th>@T["Scan quotidien"]</th><th>@T["Domaine conforme"]</th><th>@T["Compte utilisé"]</th><th>@T["Accès"]</th><th>@T["Agent local"]</th><th>@T["État"]</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var s in Model.Serveurs)
+            {
+                <tr id="serveur-@s.Id">
+                    <td><strong>@s.Nom</strong></td>
+                    <td>
+                        @if (s.PartagesAuto) { <span class="badge">@T["Partages du serveur"]</span> } else { foreach (var c in s.Chemins) { <div><code>@c</code></div> } }
+                        @if (s.Exclusions.Count > 0) { <div class="aide">@T.F("Exclus : {0}", string.Join(", ", s.Exclusions))</div> }
+                    </td>
+                    <td>@if (s.HeureScan.Length > 0) { <strong>@s.HeureScan</strong> } else { <strong>@Model.HeureParDefaut</strong> <div class="aide">@T["par défaut"]</div> }</td>
+                    <td>@s.DomaineConforme</td>
+                    <td>@(s.CompteServiceId is { } cid && Model.Comptes.TryGetValue(cid, out var lib) ? lib : T["À définir"])</td>
+                    <td>
+                        @if (s.DernierTestLe is null) { <span class="badge non">@T["Non testé"]</span> }
+                        else if (s.DernierTestReussi) { <span class="badge ok" title="@T.Libre(s.DernierTestMessage ?? "")">@T["Vérifié"]</span> }
+                        else { <span class="badge echec" title="@T.Libre(s.DernierTestMessage ?? "")">@T["Échec"]</span> }
+                        @if (s.DernierTestLe is { } dt) { <div class="aide">@dt.ToLocalTime().ToString("dd/MM HH:mm")</div> }
+                    </td>
+                    <td>
+                        @if (s.AgentActif)
+                        {
+                            if (s.AgentVersion is null) { <span class="badge attention" title="@T["Réinstallez l'agent pour activer l'actualisation à la demande et la configuration depuis la plateforme."]">@T["Agent v1 : à réinstaller"]</span> }
+                            else if (s.AgentVersion == "") { <span class="badge ok">@T["Installé, premier contact attendu"]</span> }
+                            else { <span class="badge ok">@T.F("Installé (v{0})", s.AgentVersion)</span> }
+                            <div class="aide">@(s.AgentDerniereRemontee is { } ar ? T.F("Dernier envoi : {0}", ar.ToLocalTime().ToString("dd/MM HH:mm")) : T["Aucun envoi pour l'instant"])</div>
+                            @if (s.AgentDernierContact is { } dc) { <div class="aide">@T.F("Dernier contact : {0}", dc.ToLocalTime().ToString("dd/MM HH:mm"))</div> }
+                        }
+                        else if (s.InscriptionExpire is { } ie && ie > DateTime.UtcNow) { <span class="badge non">@T["En attente"]</span> <div class="aide">@T.F("Code valable jusqu'à {0}", ie.ToLocalTime().ToString("HH:mm"))</div> }
+                        else { <span class="badge non">@T["Non installé"]</span> }
+                    </td>
+                    <td>@if (s.Actif) { <span class="badge ok">@T["Actif"]</span> } else { <span class="badge non">@T["Inactif"]</span> }</td>
+                    <td class="actions">
+                        <form method="post" asp-page-handler="Agent" asp-route-id="@s.Id"><button type="submit" class="petit">@T[s.AgentActif ? "Réinstaller l'agent" : "Installer l'agent"]</button></form>
+                        @if (s.AgentActif)
+                        {
+                            <form method="post" asp-page-handler="Revoquer" asp-route-id="@s.Id" data-confirmer="@T.F("Révoquer l'agent de « {0} » ? Ses envois seront refusés.", s.Nom)"><button type="submit" class="secondaire petit">@T["Révoquer l'agent"]</button></form>
+                        }
+                        @if (s.CompteServiceId is not null) { <form method="post" asp-page-handler="Tester" asp-route-id="@s.Id"><button type="submit" class="secondaire petit">@T["Tester l'accès"]</button></form> }
+                        <a class="bouton secondaire petit" asp-route-id="@s.Id">@T["Modifier"]</a>
+                        <form method="post" asp-page-handler="Supprimer" asp-route-id="@s.Id" data-confirmer="@T.F("Supprimer le serveur « {0} » ? L'historique des audits sera conservé.", s.Nom)">
+                            <button type="submit" class="danger">@T["Supprimer"]</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>
+
+<div class="carte">
+    <h2>@T[Model.Edition ? "Modifier le serveur" : "Ajouter un serveur"]</h2>
+    <form method="post" asp-page-handler="Enregistrer" class="formulaire">
+        <input type="hidden" asp-for="Form.Id" />
+        <div>
+            <label asp-for="Form.Nom">@T["Nom du serveur"]</label>
+            <input asp-for="Form.Nom" type="text" maxlength="253" placeholder="srv-fichiers1" />
+            <div class="aide">@T["Nom affiché sur les courbes."]</div>
+            <span asp-validation-for="Form.Nom" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label class="case"><input asp-for="Form.PartagesAuto" type="checkbox" id="partages-auto" /> @T["Auditer automatiquement les partages du serveur"]</label>
+            <div class="aide">@T["Agent local uniquement. Les partages sont relus à chaque scan ; les partages d'administration (C$, ADMIN$...), d'impression, SYSVOL et NETLOGON sont ignorés, les partages cachés créés par vous (ex. Profils$) sont conservés."]</div>
+            <span asp-validation-for="Form.PartagesAuto" class="erreur-champ"></span>
+        </div>
+        <div class="grise-si" data-griser="partages-auto">
+            <label asp-for="Form.Chemins">@T["Chemins à auditer (un par ligne)"]</label>
+            <textarea asp-for="Form.Chemins" placeholder="\\srv-fichiers1\Partages&#10;\\srv-fichiers1\Direction"></textarea>
+            <span asp-validation-for="Form.Chemins" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.Exclusions">@T["Exclusions (facultatif, une par ligne)"]</label>
+            <textarea asp-for="Form.Exclusions" placeholder="Logiciels$&#10;\\srv-fichiers1\Partages\Archives"></textarea>
+            <div class="aide">@T["Nom de partage ou chemin : le dossier et tout son contenu sont ignorés."]</div>
+            <span asp-validation-for="Form.Exclusions" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.HeureScan">@T["Heure du scan quotidien (facultatif)"]</label>
+            <input asp-for="Form.HeureScan" type="text" maxlength="5" placeholder="@Model.HeureParDefaut" />
+            <div class="aide">@T.F("Vide : {0}, une heure avant l'audit des domaines. Modifiable à tout moment : l'agent reçoit sa configuration à chaque contact, sans réinstallation.", Model.HeureParDefaut)</div>
+            <span asp-validation-for="Form.HeureScan" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.DomaineConforme">@T["Domaine conforme"]</label>
+            <input asp-for="Form.DomaineConforme" type="text" maxlength="253" placeholder="contoso.local" />
+            <div class="aide">@T["Une permission accordée à un compte d'un autre domaine est signalée comme anomalie."]</div>
+            <span asp-validation-for="Form.DomaineConforme" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.DomainesToleres">@T["Autres domaines tolérés (facultatif, un par ligne)"]</label>
+            <textarea asp-for="Form.DomainesToleres"></textarea>
+            <details class="aide-champ">
+                <summary>@T["À quoi sert ce champ ?"]</summary>
+                <p>@T["Par défaut, un droit donné à un compte qui n'appartient pas au domaine conforme est signalé comme anomalie « Compte d'un autre domaine »."]</p>
+                <p>@T["Ajoutez ici les domaines dont les comptes ont légitimement accès à ce serveur : domaine approuvé après une fusion, domaine d'une filiale ou d'un partenaire. Leurs comptes ne sont alors plus signalés pour cette raison."]</p>
+                <p>@T["Saisissez le nom DNS (fabrikam.local), un par ligne : le nom court (FABRIKAM) est reconnu aussi. Les autres contrôles restent appliqués à ces comptes (groupe très large, utilisateur au lieu d'un groupe, compte supprimé). Pris en compte au prochain scan."]</p>
+            </details>
+            <span asp-validation-for="Form.DomainesToleres" class="erreur-champ"></span>
+        </div>
+        <div>
+            <label asp-for="Form.CompteId">@T["Accès réseau (facultatif)"]</label>
+            <select asp-for="Form.CompteId">
+                <option value="">@T["Aucun : agent local (recommandé)"]</option>
+                @foreach (var c in Model.Comptes) { <option value="@c.Key">@c.Value</option> }
+            </select>
+            <div class="aide">@T["Sans compte, le serveur est analysé par l'agent local (bouton « Installer l'agent »). Avec un compte, la plateforme lit les permissions à distance."]</div>
+            <span asp-validation-for="Form.CompteId" class="erreur-champ"></span>
+        </div>
+        <div><label class="case"><input asp-for="Form.Actif" type="checkbox" /> @T["Serveur actif"]</label></div>
+        <div class="boutons">
+            <button type="submit">@T["Enregistrer"]</button>
+            @if (Model.Edition) { <a class="bouton secondaire" asp-page="/Configuration/Serveurs">@T["Annuler"]</a> }
+        </div>
+    </form>
+</div>
+
+@* Replie par defaut : le bloc est long et rarement utilise. *@
+<details class="carte" id="retirer-agent">
+    <summary><h2 class="en-ligne">@T["Retirer l'agent d'un serveur"]</h2></summary>
+    <p>@T["Révoquez l'agent ci-dessus (ses envois sont alors refusés), puis sur le serveur, dans PowerShell en administrateur :"] <button type="button" class="secondaire copier petit" data-cible="retrait-agent" data-ok="@T["Copié"]" data-ctrlc="@T["Texte sélectionné : Ctrl+C"]">@T["Copier"]</button></p>
+    <pre class="code bloc" id="retrait-agent">&amp; {
+    if (-not $PSVersionTable -or $PSVersionTable.PSVersion.Major -lt 3) { Write-Host 'This block needs Windows PowerShell 3.0 or later (5.1 recommended): https://www.microsoft.com/download/details.aspx?id=54616 . Nothing was changed.' -ForegroundColor Red; return }
+    $compte = 'svc-auditntfs'
+    $taches = 'VigieAD - File server agent', 'AuditPlateforme - Agent NTFS', 'AuditPlateforme - Scan NTFS'
+    $programmes = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
+    $dossiers = "$programmes\VigieAD\Agent", "$env:ProgramData\VigieAD\Agent", "$env:ProgramData\AuditPlateforme\Agent"
+    $parents = "$programmes\VigieAD", "$env:ProgramData\VigieAD", "$env:ProgramData\AuditPlateforme"
+    $droits = 'SeBackupPrivilege', 'SeBatchLogonRight', 'SeDenyInteractiveLogonRight', 'SeDenyRemoteInteractiveLogonRight', 'SeDenyNetworkLogonRight'
+    # 1. Scheduled tasks: stopped first (a running scan keeps files locked), then removed.
+    #    Task Scheduler COM API: also works on Windows Server 2008 R2, which has no ScheduledTasks module.
+    $planif = New-Object -ComObject Schedule.Service
+    $planif.Connect()
+    $racine = $planif.GetFolder('\')
+    foreach ($t in $taches) {
+        $tache = $null
+        try { $tache = $racine.GetTask($t) } catch { continue }
+        try { $tache.Stop(0) } catch { }
+        try { $racine.DeleteTask($t, 0) } catch { }
+    }
+    # 2. Account SID, read before the account is deleted.
+    $sid = $null
+    try { $sid = (New-Object System.Security.Principal.NTAccount("$env:COMPUTERNAME\$compte")).Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { }
+    # Account already deleted: its SID is still known from its profile, so its rights can be cleaned too.
+    if (-not $sid) { $sid = (Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue | Where-Object { $_.LocalPath -eq "$env:SystemDrive\Users\$compte" } | Select-Object -First 1).SID }
+    # 3. Local rights given by the installer: the account is removed from them, other members are kept.
+    if ($sid) {
+        $tmp = Join-Path $env:TEMP ('ap-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $tmp | Out-Null
+        try {
+            secedit.exe /export /cfg "$tmp\actuel.inf" /areas USER_RIGHTS | Out-Null
+            $lignes = foreach ($l in Get-Content "$tmp\actuel.inf") {
+                $d = ($l -split '=', 2)[0].Trim()
+                if ($droits -notcontains $d) { continue }
+                $membres = ($l -split '=', 2)[1].Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -ne "*$sid" -and $_ -ne $compte -and $_ -ne "$env:COMPUTERNAME\$compte" }
+                "$d = " + ($membres -join ',')
+            }
+            if ($lignes) {
+                Set-Content -Path "$tmp\nouveau.inf" -Encoding Unicode -Value (('[Unicode]', 'Unicode=yes', '[Version]', 'signature="$CHICAGO$"', 'Revision=1', '[Privilege Rights]') + $lignes)
+                secedit.exe /configure /db "$tmp\ap.sdb" /cfg "$tmp\nouveau.inf" /areas USER_RIGHTS /quiet | Out-Null
+            }
+        } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+        # 4. Windows profile of the account, if one was created.
+        Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue | Where-Object { $_.SID -eq $sid } | Remove-CimInstance -ErrorAction SilentlyContinue
+    }
+    # 5. Account. On a domain controller there are no local accounts: an older installer may have created a DOMAIN account
+    #    with this name. It is deleted only if it carries the description written by the installer, otherwise left untouched.
+    $controleur = (Get-CimInstance Win32_ComputerSystem).DomainRole -ge 4
+    if ($controleur) {
+        try {
+            $u = [ADSI]"WinNT://$env:COMPUTERNAME/$compte,user"; $null = $u.psbase.RefreshCache()
+            if ([string]$u.psbase.InvokeGet('Description') -ne 'VigieAD: local NTFS scan (read only)') { Write-Host "Domain account $compte kept: it was not created by the VigieAD installer." -ForegroundColor Yellow }
+            else {
+                # Never delete an AD object without the AD Recycle Bin: the account is only disabled then.
+                $config = ([ADSI]'LDAP://RootDSE').configurationNamingContext
+                $corbeille = [ADSI]"LDAP://CN=Recycle Bin Feature,CN=Optional Features,CN=Directory Service,CN=Windows NT,CN=Services,$config"
+                if ($corbeille.Properties['msDS-EnabledFeatureBL'].Count -gt 0) { ([ADSI]"WinNT://$env:COMPUTERNAME,computer").Delete('User', $compte) }
+                else {
+                    $e = $u.psbase; $e.InvokeSet('UserFlags', ([int]$e.InvokeGet('UserFlags') -bor 0x2)); $e.CommitChanges()
+                    Write-Host "Domain account $compte disabled, not deleted: the AD Recycle Bin is not enabled. Delete it later from Active Directory if you wish." -ForegroundColor Yellow
+                }
+            }
+        } catch { }
+    }
+    elseif (Get-Command Remove-LocalUser -ErrorAction SilentlyContinue) { Remove-LocalUser -Name $compte -ErrorAction SilentlyContinue }
+    else { try { ([ADSI]"WinNT://$env:COMPUTERNAME,computer").Delete('User', $compte) } catch { } }
+    # 6. Agent folders (Program Files, and ProgramData for older versions), then their parent folders when empty.
+    Remove-Item $dossiers -Recurse -Force -ErrorAction SilentlyContinue
+    foreach ($p in $parents) {
+        if ((Test-Path $p) -and -not (Get-ChildItem $p -Force -ErrorAction SilentlyContinue)) { Remove-Item $p -Force -ErrorAction SilentlyContinue }
+    }
+    if (-not (Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue | Where-Object { $_.LocalPath -eq "$env:SystemDrive\Users\$compte" })) {
+        Remove-Item "$env:SystemDrive\Users\$compte" -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    # 7. Check: list what is left, or confirm that everything is gone.
+    $reste = New-Object System.Collections.Generic.List[string]
+    foreach ($t in $taches) { try { [void]$racine.GetTask($t); $reste.Add("Scheduled task: $t") } catch { } }
+    try { $v = [ADSI]"WinNT://$env:COMPUTERNAME/$compte,user"; $null = $v.psbase.RefreshCache(); if ($controleur) { if (-not ([int]$v.psbase.InvokeGet('UserFlags') -band 0x2)) { $reste.Add("Domain account (enabled): $compte") } } else { $reste.Add("Local account: $compte") } } catch { }
+    foreach ($d in $dossiers + $parents + "$env:SystemDrive\Users\$compte") { if (Test-Path $d) { $reste.Add("Folder: $d") } }
+    if ($sid) {
+        $tmp = Join-Path $env:TEMP ('ap-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $tmp | Out-Null
+        secedit.exe /export /cfg "$tmp\verif.inf" /areas USER_RIGHTS | Out-Null
+        foreach ($l in Get-Content "$tmp\verif.inf") { if ($l -match [regex]::Escape("*$sid")) { $reste.Add("Local right: " + ($l -split '=', 2)[0].Trim()) } }
+        Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+        if (Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue | Where-Object { $_.SID -eq $sid }) { $reste.Add("Windows profile: $sid") }
+    }
+    if ($reste.Count -eq 0) { Write-Host 'VigieAD agent removed: nothing left on this server.' -ForegroundColor Green }
+    else { Write-Host 'Still present (check that PowerShell runs as administrator, then run this block again):' -ForegroundColor Yellow; $reste | ForEach-Object { Write-Host "  $_" } }
+}</pre>
+    <p class="aide">@T["Le bloc arrête et supprime la tâche planifiée, retire au compte svc-auditntfs ses droits locaux, supprime son profil Windows puis le compte, efface les dossiers de l'agent dans Program Files (et ceux des anciennes versions dans ProgramData), avec leurs dossiers parents s'ils sont vides, puis affiche ce qui reste, ou confirme que tout est parti."]</p>
+    <p class="aide">@T["Pour changer de plateforme, générez un nouveau script depuis la nouvelle plateforme et collez-le sur le serveur : il remplace la configuration et la clé."]</p>
+</details>
+
+<div class="carte">
+    <h2>@T["Empreintes des fichiers de l'agent"]</h2>
+    <p class="aide">@T["À comparer avec les fichiers publiés sur GitHub (SHA-256) pour vérifier que l'agent déployé n'a pas été modifié."]</p>
+    <table class="compact">
+        <tbody>@foreach (var e in Model.Empreintes) { <tr><td><code>@e.Fichier</code></td><td><code>@e.Sha256</code></td></tr> }</tbody>
+    </table>
+</div>

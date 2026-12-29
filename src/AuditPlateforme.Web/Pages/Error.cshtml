@@ -1,0 +1,10 @@
+@page
+@model ErrorModel
+@{ ViewData["Title"] = T["Erreur"]; }
+<div class="centre carte">
+    <h1>@T["Une erreur est survenue"]</h1>
+    <p>@T["L'opération n'a pas pu aboutir. Le détail a été enregistré dans le journal des événements du serveur (Application)."]</p>
+    <p class="aide">@T["Si l'erreur survient à la connexion : vérifiez l'ID de l'annuaire saisi dans l'assistant et que le serveur peut joindre login.microsoftonline.com. Un administrateur peut relancer l'assistant en créant un fichier vide RECONFIGURER dans le dossier Donnees, puis en redémarrant le site."]</p>
+    @if (!string.IsNullOrEmpty(Model.RequestId)) { <p class="aide">@T["Référence :"] <code>@Model.RequestId</code></p> }
+    <a class="bouton" href="/">@T["Retour à l'accueil"]</a>
+</div>

@@ -1,0 +1,6 @@
+@model string[]
+@* Lien vers la page Sauvegarde (taille et conservation de toutes les donnees), administrateurs seulement. *@
+@if (User.HasClaim(AuditPlateforme.Web.Services.RolesPlateforme.Claim, AuditPlateforme.Web.Services.RolesPlateforme.Administrateur))
+{
+    <p class="aide taille-donnees"><a href="/Configuration/Sauvegarde#stockage">@T["Taille des données et conservation des audits : page Sauvegarde"]</a></p>
+}

@@ -1,0 +1,9 @@
+@page
+@model AuditPlateforme.Web.Pages.Configuration.AuditsModel
+@{ ViewData["Title"] = T["Audits"]; }
+<h1>@T["Audits"]</h1>
+<p class="sous-titre">@T.F("Audit automatique chaque jour à {0} (heure du serveur, modifiable dans Paramètres).", Model.HeureAudit)</p>
+
+<div id="suivi-audits">
+    <partial name="_SuiviAudits" model="Model" />
+</div>

@@ -1,0 +1,50 @@
+@model AuditPlateforme.Web.Pages.IndexModel.Camembert
+@using AuditPlateforme.Web.Services
+@{
+    // Anneau : parts separees par un liseré de 2 px couleur de fond ; libelles et valeurs dans la legende (jamais la couleur seule).
+    const double C = 100, R = 84, r = 54;
+    var total = Math.Max(1, Model.Total);
+    string Point(double rayon, double angle) => Courbes.F(C + rayon * Math.Sin(angle)) + "," + Courbes.F(C - rayon * Math.Cos(angle));
+    string Arc(double a0, double a1)
+    {
+        var grand = a1 - a0 > Math.PI ? 1 : 0;
+        return $"M{Point(R, a0)} A{R},{R} 0 {grand} 1 {Point(R, a1)} L{Point(r, a1)} A{r},{r} 0 {grand} 0 {Point(r, a0)} Z";
+    }
+    string Classe(int i, string libelle) => Model.Parts[i].Classe is { } fixe ? fixe : libelle is "Autres" or "Inconnu" ? (libelle == "Autres" ? "part-autres" : "part-inconnu") : $"part-{i + 1}";
+    var angle = 0.0;
+}
+<div class="camembert">
+    <svg viewBox="0 0 200 200" role="img" aria-label="@($"{T[Model.Sujet]} : {T[Model.Titre]}")">
+        @for (var i = 0; i < Model.Parts.Count; i++)
+        {
+            var p = Model.Parts[i];
+            var pct = 100.0 * p.Nombre / total;
+            var titre = $"{T[p.Libelle]} : {p.Nombre} ({pct:0.#} %)";
+            if (Model.Parts.Count == 1)
+            {
+                if (p.Lien is not null) { <a href="@p.Lien" aria-label="@titre"><circle class="@Classe(i, p.Libelle)" cx="100" cy="100" r="@((R + r) / 2)" fill="none" stroke-width="@(R - r)"><title>@titre</title></circle></a> }
+                else { <circle class="@Classe(i, p.Libelle)" cx="100" cy="100" r="@((R + r) / 2)" fill="none" stroke-width="@(R - r)"><title>@titre</title></circle> }
+            }
+            else
+            {
+                var a1 = angle + 2 * Math.PI * p.Nombre / total;
+                if (p.Lien is not null) { <a href="@p.Lien" aria-label="@titre"><path class="@Classe(i, p.Libelle)" d="@Arc(angle, a1)"><title>@titre</title></path></a> }
+                else { <path class="@Classe(i, p.Libelle)" d="@Arc(angle, a1)"><title>@titre</title></path> }
+                angle = a1;
+            }
+        }
+        <text class="total" x="100" y="100" text-anchor="middle">@Model.Total</text>
+        <text class="sous-total" x="100" y="120" text-anchor="middle">@T[Model.Centre]</text>
+    </svg>
+    <ul class="legende-parts">
+        @for (var i = 0; i < Model.Parts.Count; i++)
+        {
+            var p = Model.Parts[i];
+            <li><i class="carre @Classe(i, p.Libelle)"></i><span class="nom">@if (p.Lien is not null) { <a href="@p.Lien">@T[p.Libelle]</a> } else { @T[p.Libelle] }</span><b>@p.Nombre</b><span class="pct">@((100.0 * p.Nombre / total).ToString("0.#")) %</span></li>
+        }
+    </ul>
+</div>
+@if (Model.Lien is not null && Model.Parts.Any(x => x.Libelle == "Sans clé BitLocker"))
+{
+    <p class="aide"><a href="@Model.Lien">@T["Voir les postes sans clé BitLocker"]</a></p>
+}
