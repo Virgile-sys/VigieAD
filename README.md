@@ -161,9 +161,9 @@ To report a vulnerability, please open a [private security advisory](../../secur
 
 ## Testing status
 
-VigieAD is developed by one person and runs in production on one network. Please test it on a non-critical server first.
+VigieAD is a personal project, designed and developed by Virgile PARAT on his own initiative. It was not commissioned by, and is not affiliated with, any company. It has only been proven in one real environment, so please test it on a non-critical server first.
 
-**Used in production** (one network, several Active Directory domains, one Microsoft 365 tenant): installation and updates on IIS, nightly multi-domain AD audits, the file server agent running as SYSTEM on several Windows Server 2016+ servers, including a domain controller, up to the results, the Entra ID audit, email reports sent through Microsoft 365, activity log, HTTPS certificate issued by an internal AD CS authority.
+**Validated in real conditions**: installation and updates on IIS, nightly multi-domain AD audits, the file server agent running as SYSTEM on several Windows Server 2016+ servers, including a domain controller, up to the results, the Entra ID audit, email reports sent through Microsoft 365, activity log, HTTPS certificate issued by an internal AD CS authority.
 
 **Only tested on Linux** (builds, browser tests, simulators), **never on a real Windows server or Microsoft tenant**:
 - the agent's safeguards: the installer stopping when another account can change the agent's files, the exclusion of the AD database and SYSVOL folders on a domain controller, the removal block on a domain controller
