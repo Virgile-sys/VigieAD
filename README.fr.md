@@ -161,9 +161,9 @@ Pour signaler une faille, merci d'ouvrir un [avis de sécurité privé](../../se
 
 ## État des tests
 
-VigieAD est développé par une seule personne et tourne en production sur un seul réseau. Testez-le d'abord sur un serveur non critique.
+VigieAD est un projet personnel, conçu et développé par Virgile PARAT de sa propre initiative. Il n'a été commandé par aucune entreprise et n'est lié à aucune. Il n'a été éprouvé que dans un seul environnement réel : testez-le d'abord sur un serveur non critique.
 
-**Utilisé en production** (un réseau, plusieurs domaines Active Directory, un locataire Microsoft 365) : installation et mises à jour sur IIS, audits AD multi-domaines chaque nuit, agent des serveurs de fichiers sous SYSTEM sur plusieurs serveurs Windows Server 2016 et plus récents, dont un contrôleur de domaine, jusqu'à la réception des résultats, audit Entra ID, rapports par mail envoyés par Microsoft 365, journal, certificat HTTPS délivré par une autorité AD CS interne.
+**Validé en conditions réelles** : installation et mises à jour sur IIS, audits AD multi-domaines chaque nuit, agent des serveurs de fichiers sous SYSTEM sur plusieurs serveurs Windows Server 2016 et plus récents, dont un contrôleur de domaine, jusqu'à la réception des résultats, audit Entra ID, rapports par mail envoyés par Microsoft 365, journal, certificat HTTPS délivré par une autorité AD CS interne.
 
 **Testé uniquement sous Linux** (compilation, tests navigateur, simulateurs), **jamais sur un vrai serveur Windows ou un vrai locataire Microsoft** :
 - les garde-fous de l'agent : arrêt de l'installeur si un autre compte peut modifier ses fichiers, exclusion des dossiers de la base AD et de SYSVOL sur un contrôleur de domaine, bloc de retrait sur un contrôleur de domaine
