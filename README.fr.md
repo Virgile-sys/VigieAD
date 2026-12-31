@@ -35,6 +35,14 @@ Il s'adresse aux administrateurs systèmes des petites et moyennes structures qu
 - **Tout se configure dans le navigateur.** Domaines, locataire, serveurs de fichiers, messagerie, certificats, conservation : tout se règle dans l'interface web, et l'ensemble de la configuration s'exporte en un fichier chiffré.
 - **Sécurisé dès la conception.** Authentification unique Microsoft Entra ID, secrets chiffrés, installation IIS durcie, messages de l'agent signés (détails plus bas).
 
+## Pourquoi ce projet ?
+
+Contrôler un annuaire oblige souvent à passer d'une console à l'autre : Active Directory, Entra ID, serveurs de fichiers. Et un audit ponctuel ne dit rien de ce qui change le lendemain. Or il suffit d'une erreur d'un prestataire ou d'un membre de l'équipe (un droit trop large, un compte à privilèges oublié) pour ouvrir une faille.
+
+VigieAD est né de ce besoin : rassembler ces informations au même endroit, les contrôler chaque nuit et prévenir par mail quand le nombre d'anomalies augmente.
+
+**Et PingCastle ou Purple Knight ?** Ce sont d'excellents outils d'évaluation, plus poussés sur certains risques propres à Active Directory, comme les relations d'approbation. Leurs éditions gratuites se lancent à la demande et donnent une photo à un instant donné ; le suivi continu relève d'autres offres de leurs éditeurs. VigieAD est complémentaire : il suit l'évolution au jour le jour et couvre aussi les permissions NTFS des serveurs de fichiers.
+
 ## Ce qui est contrôlé
 
 **Comptes utilisateurs Active Directory**
@@ -211,4 +219,4 @@ Les pull requests ne sont pas acceptées pour l'instant : la licence ne permet p
 
 ---
 
-Réalisé par [Virgile PARAT](https://www.virgile-parat.fr).
+Conçu et piloté par [Virgile PARAT](https://www.virgile-parat.fr), développé avec l'assistance de Claude (Anthropic).
