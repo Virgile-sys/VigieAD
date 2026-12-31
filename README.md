@@ -35,6 +35,14 @@ It is built for system administrators of small and mid-sized organisations who w
 - **Configured from the browser.** Domains, tenant, file servers, mail, certificates, retention: everything is set up in the web interface, and the whole configuration can be exported to an encrypted file.
 - **Secure by design.** Microsoft Entra ID single sign-on, encrypted secrets, hardened IIS setup, signed agent messages (details below).
 
+## Why this project?
+
+Checking a directory often means going from one console to another: Active Directory, Entra ID, file servers. And a one-off audit says nothing about what changes the next day. Yet a single mistake by a contractor or a team member (an overly broad permission, a forgotten privileged account) is enough to open a gap.
+
+VigieAD was born from that need: bring this information together in one place, check it every night and send an email when the number of anomalies goes up.
+
+**What about PingCastle or Purple Knight?** They are excellent assessment tools and go deeper on some risks specific to Active Directory, such as domain trusts. Their free editions run on demand and give a point-in-time picture; continuous monitoring comes with other offerings from their vendors. VigieAD is complementary: it tracks changes day by day and also covers the NTFS permissions of file servers.
+
 ## What it checks
 
 **Active Directory user accounts**
@@ -211,4 +219,4 @@ Pull requests are not accepted for now: the license does not let the author redi
 
 ---
 
-Made by [Virgile PARAT](https://www.virgile-parat.fr).
+Designed and led by [Virgile PARAT](https://www.virgile-parat.fr), developed with the assistance of Claude (Anthropic).
