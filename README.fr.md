@@ -41,7 +41,7 @@ Contrôler un annuaire oblige souvent à passer d'une console à l'autre : Activ
 
 VigieAD est né de ce besoin : rassembler ces informations au même endroit, les contrôler chaque nuit et prévenir par mail quand le nombre d'anomalies augmente.
 
-**Et PingCastle ou Purple Knight ?** Ce sont d'excellents outils d'évaluation, plus poussés sur certains risques propres à Active Directory, comme les relations d'approbation. Leurs éditions gratuites se lancent à la demande et donnent une photo à un instant donné ; le suivi continu relève d'autres offres de leurs éditeurs. VigieAD est complémentaire : il suit l'évolution au jour le jour et couvre aussi les permissions NTFS des serveurs de fichiers.
+**Et PingCastle ou Purple Knight ?** Ce sont d'excellents outils d'évaluation, plus poussés sur certains risques propres à Active Directory, comme les relations d'approbation. Leurs éditions gratuites se lancent à la demande et donnent une photo à un instant donné ; le suivi continu relève d'offres payantes de leurs éditeurs. VigieAD est complémentaire : gratuit pour l'usage interne de votre organisation et léger (un site IIS et une base embarquée, sans SQL Server), il suit l'évolution au jour le jour et couvre aussi les permissions NTFS des serveurs de fichiers.
 
 ## Ce qui est contrôlé
 
@@ -169,7 +169,7 @@ Pour signaler une faille, merci d'ouvrir un [avis de sécurité privé](../../se
 
 ## État des tests
 
-VigieAD est un projet personnel, conçu et développé par Virgile PARAT de sa propre initiative. Il n'a été commandé par aucune entreprise et n'est lié à aucune. Il n'a été éprouvé que dans un seul environnement réel : testez-le d'abord sur un serveur non critique.
+VigieAD est un projet personnel, conçu et piloté par Virgile PARAT de sa propre initiative. Il n'a été commandé par aucune entreprise et n'est lié à aucune. Il n'a été éprouvé que dans un seul environnement réel : testez-le d'abord sur un serveur non critique.
 
 **Validé en conditions réelles** : installation et mises à jour sur IIS, audits AD multi-domaines chaque nuit, agent des serveurs de fichiers sous SYSTEM sur plusieurs serveurs Windows Server 2016 et plus récents, dont un contrôleur de domaine, jusqu'à la réception des résultats, audit Entra ID, rapports par mail envoyés par Microsoft 365, journal, certificat HTTPS délivré par une autorité AD CS interne.
 
@@ -198,6 +198,7 @@ Les bibliothèques tierces sont téléchargées depuis nuget.org lors de la comp
 | `src/AuditPlateforme.Web` | Application ASP.NET Core 10 (Razor Pages, LiteDB) |
 | `src/AuditPlateforme.Web/Agent` | Agent des serveurs de fichiers, envoyé tel quel aux serveurs |
 | `deploy` | Outils de génération du paquet d'installation |
+| `tests` | Tests automatisés des règles de score et de la validation des saisies, lancés par GitHub Actions |
 | `docs` | Captures d'écran et démo interactive |
 
 ## Licence

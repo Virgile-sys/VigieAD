@@ -41,7 +41,7 @@ Checking a directory often means going from one console to another: Active Direc
 
 VigieAD was born from that need: bring this information together in one place, check it every night and send an email when the number of anomalies goes up.
 
-**What about PingCastle or Purple Knight?** They are excellent assessment tools and go deeper on some risks specific to Active Directory, such as domain trusts. Their free editions run on demand and give a point-in-time picture; continuous monitoring comes with other offerings from their vendors. VigieAD is complementary: it tracks changes day by day and also covers the NTFS permissions of file servers.
+**What about PingCastle or Purple Knight?** They are excellent assessment tools and go deeper on some risks specific to Active Directory, such as domain trusts. Their free editions run on demand and give a point-in-time picture; continuous monitoring comes with paid offerings from their vendors. VigieAD is complementary: free for your organisation's internal use and lightweight (one IIS site and an embedded database, no SQL Server), it tracks changes day by day and also covers the NTFS permissions of file servers.
 
 ## What it checks
 
@@ -169,7 +169,7 @@ To report a vulnerability, please open a [private security advisory](../../secur
 
 ## Testing status
 
-VigieAD is a personal project, designed and developed by Virgile PARAT on his own initiative. It was not commissioned by, and is not affiliated with, any company. It has only been proven in one real environment, so please test it on a non-critical server first.
+VigieAD is a personal project, designed and led by Virgile PARAT on his own initiative. It was not commissioned by, and is not affiliated with, any company. It has only been proven in one real environment, so please test it on a non-critical server first.
 
 **Validated in real conditions**: installation and updates on IIS, nightly multi-domain AD audits, the file server agent running as SYSTEM on several Windows Server 2016+ servers, including a domain controller, up to the results, the Entra ID audit, email reports sent through Microsoft 365, activity log, HTTPS certificate issued by an internal AD CS authority.
 
@@ -198,6 +198,7 @@ Third-party libraries are restored from nuget.org at build time.
 | `src/AuditPlateforme.Web` | ASP.NET Core 10 application (Razor Pages, LiteDB) |
 | `src/AuditPlateforme.Web/Agent` | File server agent, sent as is to the file servers |
 | `deploy` | Tools that build the installation package |
+| `tests` | Automated tests of the scoring rules and input validation, run by GitHub Actions |
 | `docs` | Screenshots and interactive demo |
 
 ## License
